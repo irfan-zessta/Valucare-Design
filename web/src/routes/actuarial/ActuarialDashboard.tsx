@@ -30,7 +30,6 @@ import {
   isReleased,
   latestReleasedVersion,
   nextActuarialAction,
-  receivedAt,
   withSampleActuarialRequest,
 } from '../../domain/actuarial'
 import { ACTUARIAL_AREA_LABELS } from '../../domain/types'
@@ -100,14 +99,14 @@ export default function ActuarialDashboard() {
       )
     }
 
-    const datesCell = (c: Case) => (
-      <div style={{ lineHeight: 1.4 }}>
-        <div><Text type="secondary" style={{ fontSize: 12 }}>Received</Text> {formatDate(receivedAt(c) ?? c.createdAt)}</div>
-        {c.franchise.coverageStart && (
+    const datesCell = (c: Case) =>
+      c.franchise.coverageStart ? (
+        <div style={{ lineHeight: 1.4 }}>
           <div><Text type="secondary" style={{ fontSize: 12 }}>Requested</Text> {formatDate(c.franchise.coverageStart)}</div>
-        )}
-      </div>
-    )
+        </div>
+      ) : (
+        <Text type="secondary">—</Text>
+      )
 
     const releasedCell = (c: Case) => {
       const v = latestReleasedVersion(c)
