@@ -91,9 +91,7 @@ export default function ActuarialDashboard() {
 
     const datesCell = (c: Case) =>
       c.franchise.coverageStart ? (
-        <div style={{ lineHeight: 1.4 }}>
-          <div><Text type="secondary" style={{ fontSize: 12 }}>Requested</Text> {formatDate(c.franchise.coverageStart)}</div>
-        </div>
+        <span>{formatDate(c.franchise.coverageStart)}</span>
       ) : (
         <Text type="secondary">—</Text>
       )
@@ -115,7 +113,7 @@ export default function ActuarialDashboard() {
       { title: 'Request', key: 'request', width: 140, render: (_, c) => requestCell(c) },
       { title: 'Analyst', key: 'analyst', width: 130, render: (_, c) => analystCell(c) },
       { title: 'Next action', key: 'next', width: 180, render: (_, c) => nextCell(c) },
-      { title: 'Dates', key: 'dates', width: 150, render: (_, c) => datesCell(c) },
+      { title: 'Requested on', key: 'dates', width: 150, render: (_, c) => datesCell(c) },
       { title: 'Action', key: 'action', width: 150, align: 'right', fixed: 'right', render: (_, c) => actionCell(c) },
     ]
 
