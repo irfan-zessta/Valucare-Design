@@ -6,7 +6,7 @@
 import type { Case } from '../domain/types'
 import { seedCases } from '../domain/sampleData'
 
-const STORE_KEY = 'hms4-nb:v1'
+const STORE_KEY = 'hms4-nb:v2'
 
 export interface StoreShape {
   cases: Case[]

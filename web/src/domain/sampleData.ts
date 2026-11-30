@@ -246,7 +246,92 @@ export function seedCases(): { cases: Case[]; nextSeq: number } {
   ]
   cases.push(c6)
 
+  // --- 20 brand-new Actuarial requests (unassigned → "New Request" tab) ------
+  // Each is a submitted rate request with coherent detail but NO actuarial
+  // working record yet, so actuarialStatus() derives 'unassigned'. The whole
+  // department queue (Supervisor / FA) sees these the moment Sales submits.
+  const newRequestSeqs: number[] = []
+  NEW_REQUEST_COMPANIES.forEach((d, i) => {
+    const seq = 100 + i
+    newRequestSeqs.push(seq)
+    const c = baseCase(
+      seq,
+      makeCompany(`co-${seq}`, d.name, d.productType, d.businessSource,
+        addr(d.line1, d.city, d.province, d.region, d.postalCode), d.contact,
+        d.businessSource === 'Broker'
+          ? { intermediaryName: d.intermediaryName, intermediaryLicenseNo: d.intermediaryLicenseNo }
+          : undefined),
+    )
+    c.franchise = {
+      ...c.franchise,
+      status: 'accepted',
+      estimatedPrincipals: d.principals,
+      estimatedDependents: d.dependents,
+      coverageStart: d.coverageStart,
+    }
+    c.currentWorkArea = 'prepare-quotation'
+    c.isProspect = false
+    c.quotation = {
+      status: 'submitted',
+      requestRef: makeRequestRef(seq),
+      rateSheets: [],
+      rateRequest: {
+        requestedPlans: 'Plan A (Private), Plan B (Semi-private), Plan C (Ward)',
+        roomBoard: 'Private / Semi-private / Ward',
+        mblOptions: '₱200,000 · ₱150,000 · ₱100,000',
+        dependentCoverage: 'Up to 3 qualified dependents per principal',
+        targetRates: 'Within ±5% of the incumbent carrier',
+        paymentModes: ['Annual', 'Semi-annual'],
+        jumbo: d.principals + d.dependents >= 1000,
+        submittedAt: now,
+      },
+    }
+    cases.push(c)
+  })
+
   // Next sequence number is above the highest seeded case number.
-  const nextSeq = Math.max(18, 15, 12, 6, 23, 9) + 1
+  const nextSeq = Math.max(18, 15, 12, 6, 23, 9, ...newRequestSeqs) + 1
   return { cases, nextSeq }
 }
+
+// 20 fictional companies for the "New Request" Actuarial queue. All clearly
+// sample data; member totals are internally consistent per company.
+interface NewRequestSeed {
+  name: string
+  productType: ProductType
+  businessSource: BusinessSource
+  line1: string
+  city: string
+  province: string
+  region: string
+  postalCode: string
+  contact: string
+  principals: number
+  dependents: number
+  coverageStart: string
+  intermediaryName?: string
+  intermediaryLicenseNo?: string
+}
+
+const NEW_REQUEST_COMPANIES: NewRequestSeed[] = [
+  { name: 'Sinag Energy Solutions Inc.', productType: 'HMO', businessSource: 'Direct', line1: '14 Katipunan Ave.', city: 'Quezon City', province: 'Metro Manila', region: 'NCR', postalCode: '1108', contact: 'Andrea Lim', principals: 210, dependents: 160, coverageStart: '2027-01-01' },
+  { name: 'Alon Maritime Services Corp.', productType: 'HMO', businessSource: 'Broker', line1: '7 Harbor Dr.', city: 'Davao City', province: 'Davao del Sur', region: 'Davao Region', postalCode: '8000', contact: 'Rico Panganiban', principals: 340, dependents: 280, coverageStart: '2027-01-01', intermediaryName: 'Pioneer Insurance Brokers', intermediaryLicenseNo: 'IB-2024-0455' },
+  { name: 'Liwayway Food Manufacturing Inc.', productType: 'HMO', businessSource: 'Direct', line1: '220 Governor Dr.', city: 'Dasmariñas', province: 'Cavite', region: 'CALABARZON', postalCode: '4114', contact: 'Maricel Ramos', principals: 520, dependents: 610, coverageStart: '2027-02-01' },
+  { name: 'Tala Financial Group Inc.', productType: 'TPA', businessSource: 'Direct', line1: '6F Ayala Triangle', city: 'Makati City', province: 'Metro Manila', region: 'NCR', postalCode: '1226', contact: 'Jonas Reyes', principals: 150, dependents: 90, coverageStart: '2027-01-15' },
+  { name: 'Bukal Water Districts Corp.', productType: 'HMO', businessSource: 'Direct', line1: '3 Rizal St.', city: 'Iloilo City', province: 'Iloilo', region: 'Western Visayas', postalCode: '5000', contact: 'Elena Cruz', principals: 190, dependents: 140, coverageStart: '2027-02-01' },
+  { name: 'Himpapawid Airways Support Inc.', productType: 'HMO', businessSource: 'Broker', line1: 'Terminal Rd., Clark', city: 'Angeles City', province: 'Pampanga', region: 'Central Luzon', postalCode: '2009', contact: 'Paolo Tan', principals: 410, dependents: 360, coverageStart: '2027-03-01', intermediaryName: 'Summit General Agency', intermediaryLicenseNo: 'AG-2023-0121' },
+  { name: 'Marahuyo Hospitality Group Inc.', productType: 'HMO', businessSource: 'Direct', line1: '19 Beachfront Ave.', city: 'Lapu-Lapu City', province: 'Cebu', region: 'Central Visayas', postalCode: '6015', contact: 'Celine Yap', principals: 280, dependents: 220, coverageStart: '2027-01-01' },
+  { name: 'Dagitab Electronics Mfg. Corp.', productType: 'HMO', businessSource: 'Direct', line1: 'Lot 5, FTI Complex', city: 'Taguig City', province: 'Metro Manila', region: 'NCR', postalCode: '1630', contact: 'Victor Sy', principals: 640, dependents: 540, coverageStart: '2027-02-15' },
+  { name: 'Payapa Senior Care Inc.', productType: 'HMO', businessSource: 'Direct', line1: '42 Serenity Rd.', city: 'Baguio City', province: 'Benguet', region: 'CAR', postalCode: '2600', contact: 'Teresa Lopez', principals: 95, dependents: 60, coverageStart: '2027-01-15' },
+  { name: 'Agos River Transport Corp.', productType: 'TPA', businessSource: 'Broker', line1: '2 Riverside Rd.', city: 'Cagayan de Oro', province: 'Misamis Oriental', region: 'Northern Mindanao', postalCode: '9000', contact: 'Ramon Castro', principals: 230, dependents: 175, coverageStart: '2027-03-01', intermediaryName: 'Pioneer Insurance Brokers', intermediaryLicenseNo: 'IB-2024-0455' },
+  { name: 'Silahis Hotels and Resorts Inc.', productType: 'HMO', businessSource: 'Direct', line1: '100 Roxas Blvd.', city: 'Manila', province: 'Metro Manila', region: 'NCR', postalCode: '1000', contact: 'Grace Villar', principals: 360, dependents: 300, coverageStart: '2027-02-01' },
+  { name: 'Kalasag Security Agency Inc.', productType: 'HMO', businessSource: 'Direct', line1: '77 EDSA', city: 'Mandaluyong City', province: 'Metro Manila', region: 'NCR', postalCode: '1550', contact: 'Dennis Aquino', principals: 480, dependents: 210, coverageStart: '2027-01-01' },
+  { name: 'Mithi Educational Foundation Inc.', productType: 'HMO', businessSource: 'Direct', line1: '5 University Ave.', city: 'Los Baños', province: 'Laguna', region: 'CALABARZON', postalCode: '4030', contact: 'Olivia Santos', principals: 175, dependents: 130, coverageStart: '2027-03-01' },
+  { name: 'Tanglaw Media Networks Inc.', productType: 'TPA', businessSource: 'Direct', line1: '9F Eastwood City', city: 'Quezon City', province: 'Metro Manila', region: 'NCR', postalCode: '1110', contact: 'Miguel Flores', principals: 240, dependents: 190, coverageStart: '2027-02-15' },
+  { name: 'Haraya Design and Build Corp.', productType: 'HMO', businessSource: 'Broker', line1: 'Km 18 Aguinaldo Hwy.', city: 'Bacoor', province: 'Cavite', region: 'CALABARZON', postalCode: '4102', contact: 'Patricia Gomez', principals: 320, dependents: 260, coverageStart: '2027-01-15', intermediaryName: 'Summit General Agency', intermediaryLicenseNo: 'AG-2023-0121' },
+  { name: 'Ginhawa Wellness Clinics Inc.', productType: 'HMO', businessSource: 'Direct', line1: '33 Health Park', city: 'Pasig City', province: 'Metro Manila', region: 'NCR', postalCode: '1600', contact: 'Hannah Dizon', principals: 120, dependents: 85, coverageStart: '2027-02-01' },
+  { name: 'Batingaw Telecom Services Inc.', productType: 'TPA', businessSource: 'Direct', line1: '12F BGC Corporate Center', city: 'Taguig City', province: 'Metro Manila', region: 'NCR', postalCode: '1634', contact: 'Carlo Mendoza', principals: 560, dependents: 470, coverageStart: '2027-03-01' },
+  { name: 'Sampaguita Textile Mills Inc.', productType: 'HMO', businessSource: 'Direct', line1: 'Lot 9, Carmelray IP', city: 'Calamba', province: 'Laguna', region: 'CALABARZON', postalCode: '4027', contact: 'Rosario Bautista', principals: 420, dependents: 380, coverageStart: '2027-01-01' },
+  { name: 'Pandayan Hardware Trading Corp.', productType: 'HMO', businessSource: 'Direct', line1: '15 Commerce St.', city: 'Bacolod City', province: 'Negros Occidental', region: 'Western Visayas', postalCode: '6100', contact: 'Edgar Navarro', principals: 260, dependents: 200, coverageStart: '2027-02-15' },
+  { name: 'Aruga Pharmaceuticals Inc.', productType: 'HMO', businessSource: 'Broker', line1: '8F Science Hub', city: 'Muntinlupa City', province: 'Metro Manila', region: 'NCR', postalCode: '1781', contact: 'Isabel Chua', principals: 300, dependents: 250, coverageStart: '2027-03-01', intermediaryName: 'Pioneer Insurance Brokers', intermediaryLicenseNo: 'IB-2024-0455' },
+]
