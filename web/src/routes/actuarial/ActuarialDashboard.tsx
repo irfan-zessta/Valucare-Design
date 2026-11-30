@@ -71,9 +71,6 @@ export default function ActuarialDashboard() {
     const requestCell = (c: Case) => (
       <div style={{ lineHeight: 1.4 }}>
         <div>{c.quotation.requestRef ?? '—'}</div>
-        <Tag color={actuarialStatus(c) === 'revision' ? 'orange' : 'default'} style={{ marginTop: 2 }}>
-          {actuarialRevisionLabel(c)}
-        </Tag>
       </div>
     )
 
