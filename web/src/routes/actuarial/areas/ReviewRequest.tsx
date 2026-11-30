@@ -122,17 +122,6 @@ export function ReviewRequest({ c, patch, goArea, role, user }: ActuarialRequest
     message.success(`Assigned to ${analyst.name}.`)
   }
 
-  function startReview() {
-    patch((prev) =>
-      withEvent(
-        { ...prev, actuarial: { ...ensureActuarial(prev), status: 'in-review', startedReviewAt: now() } },
-        user,
-        { action: 'Started the submission review', area: ACTUARIAL_AREA_LABELS.review },
-      ),
-    )
-    message.success('Review started.')
-  }
-
   function submitClarification() {
     clarifyForm.validateFields().then((v: { field: string; question: string }) => {
       const question = `[${v.field}] ${v.question}`
@@ -320,11 +309,9 @@ export function ReviewRequest({ c, patch, goArea, role, user }: ActuarialRequest
         <Text type="secondary">
           {a.status === 'unassigned'
             ? 'Assign an analyst to begin the review.'
-            : a.status === 'assigned'
-              ? 'Start the review to assess the submission.'
-              : awaiting
-                ? 'The request is paused with Sales.'
-                : 'Assess the submission, then continue to Inputs & Benefits.'}
+            : awaiting
+              ? 'The request is paused with Sales.'
+              : 'Assess the submission, then continue to Inputs & Benefits.'}
         </Text>
         <div className="app-form-floatbar__actions">
           {/* Supervisor: assign / reassign */}
@@ -342,10 +329,6 @@ export function ReviewRequest({ c, patch, goArea, role, user }: ActuarialRequest
               </Button>
             </Space.Compact>
           )}
-          {/* Analyst: start review */}
-          {canWork && a.status === 'assigned' && (
-            <Button type="primary" onClick={startReview}>Start review</Button>
-          )}
           {/* Clarify */}
           {canClarify && (a.status === 'in-review' || a.status === 'assigned') && (
             <Button icon={<QuestionCircleOutlined />} onClick={() => setClarifyOpen(true)}>Request clarification</Button>
@@ -357,7 +340,7 @@ export function ReviewRequest({ c, patch, goArea, role, user }: ActuarialRequest
             </Button>
           )}
           {/* Continue to next area */}
-          {canWork && a.status === 'in-review' && (
+          {canWork && (a.status === 'assigned' || a.status === 'in-review') && (
             <Button type="primary" icon={<CheckCircleOutlined />} onClick={continueToInputs}>
               Continue to Inputs &amp; Benefits ›
             </Button>
