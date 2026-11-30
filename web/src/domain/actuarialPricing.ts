@@ -319,14 +319,16 @@ export function computePricing(c: Case): PricingResult {
 
   const groups = memberGroups(inputs.plans, totalPrincipals, totalDependents, inputs.averageAge ?? 34)
 
-  // Reference per-plan baseline (base + Rider 1), used for the credibility blend.
-  // Reads only pre-adjustment columns, so there is no cycle with the final rate.
+  // Reference per-plan baseline (base × age adj + Rider 1), used for the
+  // credibility blend. Reads only pre-credibility columns, so there is no cycle
+  // with the final rate. Matches the "Base+R1 (I)" column in the workbook.
   let actuarialBaseline = 0
   for (const g of groups) {
     const ref = referenceRate(g.mbl, g.roomBoard)
     const base = g.type === 'Dependent' ? ref * depRatio : ref
+    const ageAdj = g.type === 'Principal' && g.ageCat === '40 and over' ? ageAdj40 : 0
     const rider1 = g.type === 'Principal' ? rider1PerPrincipal : 0
-    actuarialBaseline += g.count * (base + rider1)
+    actuarialBaseline += g.count * (base * (1 + ageAdj) + rider1)
   }
 
   // Credibility applied ONCE — one effective utilization/credibility adjustment.
