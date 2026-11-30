@@ -176,6 +176,9 @@ export default function ActuarialDashboard() {
       rowId: (c) => c.id,
       onRowClick: open,
       isCompleted: (c) => isReleased(c),
+      // A new (unassigned) request lives in "New Request" until a supervisor
+      // assigns an analyst; only then does it count as "In progress".
+      isInProgress: (c) => !isReleased(c) && actuarialStatus(c) !== 'unassigned',
       needsMyAction: (c) => actuarialNeedsMyAction(role, user.id, c),
       searchText: (c) =>
         [c.company.name, c.company.shortName, c.id, c.quotation.requestRef]

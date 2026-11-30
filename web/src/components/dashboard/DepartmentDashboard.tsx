@@ -67,6 +67,13 @@ export interface DashboardConfig<T> {
 
   rowId: (row: T) => string
   isCompleted: (row: T) => boolean
+  /**
+   * What counts as "In progress". Defaults to "not completed". Supply this when
+   * a department has rows that are neither completed nor yet in progress (e.g.
+   * Actuarial's brand-new unassigned requests, which live in their own tab until
+   * a supervisor assigns an analyst).
+   */
+  isInProgress?: (row: T) => boolean
   /** Actionable by this department's user — NOT every pending row. */
   needsMyAction: (row: T) => boolean
   /** Lowercased haystack for the "Search company or reference" field. */
@@ -221,17 +228,18 @@ export function DepartmentDashboard<T>({
 
   // Workspace totals — the full dataset, independent of search/filters, so the
   // view-selector counts stay stable (a no-match search never zeroes them).
+  const isInProgress = config.isInProgress ?? ((r: T) => !config.isCompleted(r))
   const ws = useMemo(() => {
     let inProgress = 0
     let completed = 0
     let needs = 0
     for (const r of rows) {
       if (config.isCompleted(r)) completed++
-      else inProgress++
+      if (isInProgress(r)) inProgress++
       if (config.needsMyAction(r)) needs++
     }
     return { all: rows.length, inProgress, completed, needs }
-  }, [rows, config])
+  }, [rows, config, isInProgress])
 
   // The active case view's rows (search/filter applied) + its workspace total.
   const extraViews = config.extraViews ?? []
@@ -245,9 +253,9 @@ export function DepartmentDashboard<T>({
     if (activeExtraView) return filtered.filter(activeExtraView.predicate)
     if (view === 'completed') return filtered.filter((r) => config.isCompleted(r))
     if (view === 'needs-action') return filtered.filter((r) => config.needsMyAction(r))
-    if (view === 'in-progress') return filtered.filter((r) => !config.isCompleted(r))
+    if (view === 'in-progress') return filtered.filter(isInProgress)
     return filtered
-  }, [filtered, view, config, activeExtraView])
+  }, [filtered, view, config, activeExtraView, isInProgress])
   const viewColumns = activeExtraView
     ? activeExtraView.columns === 'completed'
       ? config.completedColumns
