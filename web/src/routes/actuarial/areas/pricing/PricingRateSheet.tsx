@@ -1,0 +1,171 @@
+// ===========================================================================
+// Work Area 3 — Pricing & Rate Sheet (guided 5-step workbook).
+//
+// Ported from the legacy Wireframes guided pricing workspace. The analyst walks
+// a 5-step flow over one live calculation model (case.actuarial.pricing):
+//   1 Check source data → 2 Set assumptions → 3 Calculate benefits & rates
+//   → 4 Review proposed rates → 5 Create draft rate sheet.
+// Steps are freely revisitable; every figure recalculates from the assumptions.
+// Submitting the draft advances the request to Review & Approval.
+// ===========================================================================
+import { App, Alert, Button, Tag, Typography } from 'antd'
+import { CheckCircleOutlined } from '@ant-design/icons'
+import { FormSection } from '../../../../components/ui/FormSection'
+import { withEvent } from '../../../../domain/caseHistory'
+import { canActuarial } from '../../../../domain/access'
+import { actuarialInputs, ensureActuarial } from '../../../../domain/actuarial'
+import {
+  buildDraft, computePricing, ensurePricing, PRICING_STEPS,
+  type DraftRateSheet, type PricingStepId,
+} from '../../../../domain/actuarialPricing'
+import { ACTUARIAL_AREA_LABELS } from '../../../../domain/types'
+import type { ActuarialRequestProps } from '../../shared'
+import {
+  IllustrativeNote, PricingSubStepper, type PricingStepProps,
+} from './pricingShared'
+import { StepSourceData } from './StepSourceData'
+import { StepAssumptions } from './StepAssumptions'
+import { StepCalculate } from './StepCalculate'
+import { StepReview } from './StepReview'
+import { StepDraft } from './StepDraft'
+
+const { Text } = Typography
+const now = () => new Date().toISOString()
+
+export function PricingRateSheet({ c, patch, goArea, role, user }: ActuarialRequestProps) {
+  const { message } = App.useApp()
+  const a = ensureActuarial(c)
+  const pricing = ensurePricing(c)
+  const result = computePricing(c)
+
+  const mine = c.actuarial?.assignedAnalystId === user.id
+  const canWork = canActuarial(role, 'work') && mine
+  // Once submitted for approval (or beyond), the pricing is protected.
+  const protectedStatus = ['for-approval', 'approved', 'released'].includes(a.status)
+  const readOnly = !canWork || protectedStatus
+
+  const preparedBy = c.actuarial?.assignedAnalystName ?? user.name
+  const step = pricing.step ?? 'source'
+  const stepIdx = PRICING_STEPS.findIndex((s) => s.id === step)
+  const stepMeta = PRICING_STEPS[stepIdx]
+
+  // ---- Persistence ---------------------------------------------------------
+  const setPricing: PricingStepProps['setPricing'] = (recipe) =>
+    patch((prev) => ({ ...prev, actuarial: { ...ensureActuarial(prev), pricing: recipe(ensurePricing(prev)) } }))
+
+  const goStep = (s: PricingStepId) => setPricing((p) => ({ ...p, step: s }))
+
+  const advance = () => {
+    const next = PRICING_STEPS[stepIdx + 1]
+    if (next) goStep(next.id)
+  }
+
+  // ---- Draft lifecycle -----------------------------------------------------
+  const onCreate = () => {
+    if (result.errors > 0) { message.error('Resolve pricing errors before creating a draft.'); return }
+    patch((prev) => withEvent(
+      { ...prev, actuarial: { ...ensureActuarial(prev), pricing: { ...ensurePricing(prev), draft: buildDraft(c, result, preparedBy, null), step: 'draft' } } },
+      user, { action: 'Created draft rate sheet', area: ACTUARIAL_AREA_LABELS.pricing },
+    ))
+    message.success('Draft rate sheet created.')
+  }
+
+  const onUpdateFromPricing = () => {
+    patch((prev) => {
+      const p = ensurePricing(prev)
+      return { ...prev, actuarial: { ...ensureActuarial(prev), pricing: { ...p, draft: buildDraft(c, result, preparedBy, p.draft) } } }
+    })
+    message.success('Draft updated to match current pricing.')
+  }
+
+  const onSaveWording = (wording: DraftRateSheet['wording']) => {
+    setPricing((p) => p.draft ? { ...p, draft: { ...p.draft, wording, updatedAt: now() } } : p)
+    message.success('Draft saved.')
+  }
+
+  const onSubmit = (wording: DraftRateSheet['wording']) => {
+    if (result.errors > 0) { message.error('Resolve pricing errors before submitting for review.'); return }
+    patch((prev) => {
+      const cur = ensureActuarial(prev)
+      const p = ensurePricing(prev)
+      const draft = p.draft ? { ...p.draft, wording, updatedAt: now() } : p.draft
+      const completedAreas = cur.completedAreas.includes('pricing') ? cur.completedAreas : [...cur.completedAreas, 'pricing' as const]
+      return withEvent(
+        { ...prev, actuarial: { ...cur, status: 'for-approval', currentArea: 'approval', completedAreas, pricing: { ...p, draft } } },
+        user, { action: 'Submitted rate sheet for review', area: ACTUARIAL_AREA_LABELS.pricing, to: ACTUARIAL_AREA_LABELS.approval },
+      )
+    })
+    message.success('Rate sheet submitted for review.')
+    goArea('approval')
+  }
+
+  // ---- Guards --------------------------------------------------------------
+  // Pricing can run off the saved Inputs & Benefits record, or the defaults
+  // seeded from the Sales rate request. Only block when there are no plans at all.
+  const inputs = actuarialInputs(c)
+  if (inputs.plans.length === 0) {
+    return (
+      <FormSection wide title="Pricing & Rate Sheet">
+        <Alert type="warning" showIcon
+          message="Complete Inputs & Benefits first"
+          description="Pricing is built on the benefit plans and member census defined in Inputs & Benefits. Define at least one plan there to begin pricing."
+          action={<Button onClick={() => goArea('inputs')}>Go to Inputs &amp; Benefits</Button>} />
+      </FormSection>
+    )
+  }
+
+  const stepProps: PricingStepProps = { c, pricing, result, readOnly, setPricing, goStep }
+
+  return (
+    <>
+      {/* Header strip */}
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 16 }}>
+        <Text type="secondary">
+          Pricing approach: <Text strong>Credibility blend</Text> · client weight {(result.wClient * 100).toFixed(0)}%, reference auto
+        </Text>
+        <Tag color={result.weightsValid ? 'green' : 'red'}>{result.weightsValid ? 'Weights 100%' : 'Check weights'}</Tag>
+        {pricing.draft && <Tag color="gold">Draft rev {pricing.draft.revision}</Tag>}
+        {protectedStatus && <Tag color="blue">Protected — submitted for review</Tag>}
+      </div>
+
+      {/* Sub-stepper */}
+      <PricingSubStepper current={step} furthest="draft" onSelect={goStep} />
+
+      {/* Step heading */}
+      <div style={{ marginBottom: 4 }}>
+        <Text type="secondary" style={{ fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.5 }}>
+          Step {stepIdx + 1} of {PRICING_STEPS.length}
+        </Text>
+      </div>
+
+      {/* Active step */}
+      {step === 'source' && <StepSourceData {...stepProps} />}
+      {step === 'assumptions' && <StepAssumptions {...stepProps} />}
+      {step === 'calculate' && <StepCalculate {...stepProps} />}
+      {step === 'review' && <StepReview {...stepProps} />}
+      {step === 'draft' && (
+        <StepDraft {...stepProps}
+          preparedBy={preparedBy}
+          onCreate={onCreate}
+          onUpdateFromPricing={onUpdateFromPricing}
+          onSaveWording={onSaveWording}
+          onSubmit={onSubmit} />
+      )}
+
+      {/* Footer */}
+      <div className="app-form-floatbar">
+        <IllustrativeNote />
+        <div className="app-form-floatbar__actions">
+          {stepIdx > 0 && (
+            <Button onClick={() => goStep(PRICING_STEPS[stepIdx - 1].id)}>‹ Back</Button>
+          )}
+          {step !== 'draft' && (
+            <Button type="primary" icon={<CheckCircleOutlined />} onClick={advance}>
+              {stepMeta.primary} ›
+            </Button>
+          )}
+        </div>
+      </div>
+    </>
+  )
+}

@@ -435,6 +435,8 @@ export interface ActuarialWork {
   assessment?: ActuarialAssessment
   /** Structured pricing inputs captured in Inputs & Benefits. */
   inputs?: ActuarialInputs
+  /** Pricing & Rate Sheet working state (assumptions, overrides, draft). */
+  pricing?: import('./actuarialPricing').ActuarialPricing
   /** When work last paused for a Sales clarification (awaiting-Sales clock). */
   awaitingSalesSince?: string
   /** Latest released rate-sheet version, when a package has been released. */
