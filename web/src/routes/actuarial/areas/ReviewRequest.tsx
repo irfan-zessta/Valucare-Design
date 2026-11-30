@@ -194,7 +194,6 @@ export function ReviewRequest({ c, patch, goArea, role, user }: ActuarialRequest
               { key: 'modes', label: 'Requested payment modes', children: (rr.paymentModes ?? []).join(', ') || '—' },
               { key: 'target', label: 'Target rates', children: rr.targetRates ?? '—' },
               { key: 'special', label: 'Special arrangements', children: rr.specialRequirements ?? '—' },
-              ...(rr.jumbo ? [{ key: 'jumbo', label: 'Account size', children: <Tag color="geekblue">Jumbo account</Tag> }] : []),
             ]} />
         ) : (
           <Alert type="warning" showIcon
