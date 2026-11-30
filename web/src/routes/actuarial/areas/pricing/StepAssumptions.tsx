@@ -7,7 +7,7 @@
 import { useState } from 'react'
 import { Alert, Button, Input, Table, Tag, Typography } from 'antd'
 import { FormSection } from '../../../../components/ui/FormSection'
-import { defaultAssumptions, type PricingAssumption } from '../../../../domain/actuarialPricing'
+import { applyAssumptionEdit, defaultAssumptions, type PricingAssumption } from '../../../../domain/actuarialPricing'
 import {
   KeyTerms, editableAssumption, formatAssumption, parseAssumption, type PricingStepProps,
 } from './pricingShared'
@@ -22,20 +22,7 @@ export function StepAssumptions({ pricing, result, readOnly, setPricing }: Prici
     const parsed = parseAssumption(text, a.unit)
     setEdit((e) => { const n = { ...e }; delete n[a.key]; return n })
     if (parsed == null) return
-    setPricing((p) => {
-      const assumptions = p.assumptions.map((x) => {
-        if (x.key !== a.key) return x
-        return { ...x, value: parsed }
-      })
-      // Keep the derived reference weight in sync with the client weight.
-      if (a.key === 'clientWeight') {
-        return {
-          ...p,
-          assumptions: assumptions.map((x) => x.key === 'refWeight' ? { ...x, value: 1 - parsed } : x),
-        }
-      }
-      return { ...p, assumptions }
-    })
+    setPricing((p) => applyAssumptionEdit(p, a.key, parsed))
   }
 
   const restore = () => {

@@ -8,8 +8,9 @@
 // Steps are freely revisitable; every figure recalculates from the assumptions.
 // Submitting the draft advances the request to Review & Approval.
 // ===========================================================================
+import { useState } from 'react'
 import { App, Alert, Button, Tag, Typography } from 'antd'
-import { CheckCircleOutlined } from '@ant-design/icons'
+import { CheckCircleOutlined, TableOutlined, UnorderedListOutlined } from '@ant-design/icons'
 import { FormSection } from '../../../../components/ui/FormSection'
 import { withEvent } from '../../../../domain/caseHistory'
 import { canActuarial } from '../../../../domain/access'
@@ -23,6 +24,7 @@ import type { ActuarialRequestProps } from '../../shared'
 import {
   IllustrativeNote, PricingSubStepper, type PricingStepProps,
 } from './pricingShared'
+import { PricingWorkbookGrid } from './PricingWorkbookGrid'
 import { StepSourceData } from './StepSourceData'
 import { StepAssumptions } from './StepAssumptions'
 import { StepCalculate } from './StepCalculate'
@@ -34,6 +36,8 @@ const now = () => new Date().toISOString()
 
 export function PricingRateSheet({ c, patch, goArea, role, user }: ActuarialRequestProps) {
   const { message } = App.useApp()
+  // View toggle: guided 5-step flow vs the full Excel-style workbook.
+  const [fullWorkbook, setFullWorkbook] = useState(false)
   const a = ensureActuarial(c)
   const pricing = ensurePricing(c)
   const result = computePricing(c)
@@ -45,19 +49,23 @@ export function PricingRateSheet({ c, patch, goArea, role, user }: ActuarialRequ
   const readOnly = !canWork || protectedStatus
 
   const preparedBy = c.actuarial?.assignedAnalystName ?? user.name
-  const step = pricing.step ?? 'source'
+  // Step navigation is local (viewing a step never mutates the case); only data
+  // edits persist. This keeps read-only viewing side-effect free.
+  const [step, setStep] = useState<PricingStepId>(pricing.step ?? 'source')
   const stepIdx = PRICING_STEPS.findIndex((s) => s.id === step)
   const stepMeta = PRICING_STEPS[stepIdx]
 
-  // ---- Persistence ---------------------------------------------------------
-  const setPricing: PricingStepProps['setPricing'] = (recipe) =>
+  // ---- Persistence (data edits only; no-op when read-only) -----------------
+  const setPricing: PricingStepProps['setPricing'] = (recipe) => {
+    if (readOnly) return
     patch((prev) => ({ ...prev, actuarial: { ...ensureActuarial(prev), pricing: recipe(ensurePricing(prev)) } }))
+  }
 
-  const goStep = (s: PricingStepId) => setPricing((p) => ({ ...p, step: s }))
+  const goStep = (s: PricingStepId) => setStep(s)
 
   const advance = () => {
     const next = PRICING_STEPS[stepIdx + 1]
-    if (next) goStep(next.id)
+    if (next) setStep(next.id)
   }
 
   // ---- Draft lifecycle -----------------------------------------------------
@@ -67,6 +75,7 @@ export function PricingRateSheet({ c, patch, goArea, role, user }: ActuarialRequ
       { ...prev, actuarial: { ...ensureActuarial(prev), pricing: { ...ensurePricing(prev), draft: buildDraft(c, result, preparedBy, null), step: 'draft' } } },
       user, { action: 'Created draft rate sheet', area: ACTUARIAL_AREA_LABELS.pricing },
     ))
+    setStep('draft')
     message.success('Draft rate sheet created.')
   }
 
@@ -118,7 +127,7 @@ export function PricingRateSheet({ c, patch, goArea, role, user }: ActuarialRequ
 
   return (
     <>
-      {/* Header strip */}
+      {/* Header strip + view toggle */}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 16 }}>
         <Text type="secondary">
           Pricing approach: <Text strong>Credibility blend</Text> · client weight {(result.wClient * 100).toFixed(0)}%, reference auto
@@ -126,46 +135,69 @@ export function PricingRateSheet({ c, patch, goArea, role, user }: ActuarialRequ
         <Tag color={result.weightsValid ? 'green' : 'red'}>{result.weightsValid ? 'Weights 100%' : 'Check weights'}</Tag>
         {pricing.draft && <Tag color="gold">Draft rev {pricing.draft.revision}</Tag>}
         {protectedStatus && <Tag color="blue">Protected — submitted for review</Tag>}
+        <span style={{ marginLeft: 'auto' }}>
+          {fullWorkbook ? (
+            <Button icon={<UnorderedListOutlined />} onClick={() => setFullWorkbook(false)}>Back to guided view</Button>
+          ) : (
+            <Button icon={<TableOutlined />} onClick={() => setFullWorkbook(true)}>Open full workbook</Button>
+          )}
+        </span>
       </div>
 
-      {/* Sub-stepper */}
-      <PricingSubStepper current={step} furthest="draft" onSelect={goStep} />
+      {fullWorkbook ? (
+        <>
+          <PricingWorkbookGrid {...stepProps} />
+          <div className="app-form-floatbar">
+            <IllustrativeNote />
+            <div className="app-form-floatbar__actions">
+              <Button type="primary" icon={<UnorderedListOutlined />} onClick={() => setFullWorkbook(false)}>
+                Back to guided view
+              </Button>
+            </div>
+          </div>
+        </>
+      ) : (
+        <>
+          {/* Sub-stepper */}
+          <PricingSubStepper current={step} furthest="draft" onSelect={goStep} />
 
-      {/* Step heading */}
-      <div style={{ marginBottom: 4 }}>
-        <Text type="secondary" style={{ fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.5 }}>
-          Step {stepIdx + 1} of {PRICING_STEPS.length}
-        </Text>
-      </div>
+          {/* Step heading */}
+          <div style={{ marginBottom: 4 }}>
+            <Text type="secondary" style={{ fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.5 }}>
+              Step {stepIdx + 1} of {PRICING_STEPS.length}
+            </Text>
+          </div>
 
-      {/* Active step */}
-      {step === 'source' && <StepSourceData {...stepProps} />}
-      {step === 'assumptions' && <StepAssumptions {...stepProps} />}
-      {step === 'calculate' && <StepCalculate {...stepProps} />}
-      {step === 'review' && <StepReview {...stepProps} />}
-      {step === 'draft' && (
-        <StepDraft {...stepProps}
-          preparedBy={preparedBy}
-          onCreate={onCreate}
-          onUpdateFromPricing={onUpdateFromPricing}
-          onSaveWording={onSaveWording}
-          onSubmit={onSubmit} />
+          {/* Active step */}
+          {step === 'source' && <StepSourceData {...stepProps} />}
+          {step === 'assumptions' && <StepAssumptions {...stepProps} />}
+          {step === 'calculate' && <StepCalculate {...stepProps} />}
+          {step === 'review' && <StepReview {...stepProps} />}
+          {step === 'draft' && (
+            <StepDraft {...stepProps}
+              preparedBy={preparedBy}
+              onCreate={onCreate}
+              onUpdateFromPricing={onUpdateFromPricing}
+              onSaveWording={onSaveWording}
+              onSubmit={onSubmit} />
+          )}
+
+          {/* Footer */}
+          <div className="app-form-floatbar">
+            <IllustrativeNote />
+            <div className="app-form-floatbar__actions">
+              {stepIdx > 0 && (
+                <Button onClick={() => goStep(PRICING_STEPS[stepIdx - 1].id)}>‹ Back</Button>
+              )}
+              {step !== 'draft' && (
+                <Button type="primary" icon={<CheckCircleOutlined />} onClick={advance}>
+                  {stepMeta.primary} ›
+                </Button>
+              )}
+            </div>
+          </div>
+        </>
       )}
-
-      {/* Footer */}
-      <div className="app-form-floatbar">
-        <IllustrativeNote />
-        <div className="app-form-floatbar__actions">
-          {stepIdx > 0 && (
-            <Button onClick={() => goStep(PRICING_STEPS[stepIdx - 1].id)}>‹ Back</Button>
-          )}
-          {step !== 'draft' && (
-            <Button type="primary" icon={<CheckCircleOutlined />} onClick={advance}>
-              {stepMeta.primary} ›
-            </Button>
-          )}
-        </div>
-      </div>
     </>
   )
 }

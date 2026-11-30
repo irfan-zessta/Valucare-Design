@@ -86,12 +86,19 @@ export interface ActuarialPricing {
   draft?: DraftRateSheet | null
 }
 
-export function defaultPricing(): ActuarialPricing {
+export function defaultPricing(totalMembers = 0): ActuarialPricing {
+  // Scale the sample observed utilization with group size so the client
+  // experience is comparable to the reference baseline (≈ a small credibility
+  // adjustment), rather than the fixed 36-member sample figure. Per-member/period
+  // basis tuned so required value ≈ reference baseline for a typical plan mix.
+  const observedUtil = totalMembers > 0
+    ? Math.round((totalMembers * 4700) / 1000) * 1000
+    : 285000
   return {
     step: 'source',
     assumptions: defaultAssumptions(),
     businessType: 'Direct',
-    observedUtil: 285000,
+    observedUtil,
     observedDays: 210,
     remainingDays: 155,
     utilOverride: null,
@@ -100,9 +107,21 @@ export function defaultPricing(): ActuarialPricing {
   }
 }
 
+/** Apply an edit to one assumption, keeping the derived reference weight in sync. */
+export function applyAssumptionEdit(p: ActuarialPricing, key: string, value: number): ActuarialPricing {
+  const assumptions = p.assumptions.map((x) => (x.key === key ? { ...x, value } : x))
+  if (key === 'clientWeight') {
+    return { ...p, assumptions: assumptions.map((x) => (x.key === 'refWeight' ? { ...x, value: 1 - value } : x)) }
+  }
+  return { ...p, assumptions }
+}
+
 export function ensurePricing(c: Case): ActuarialPricing {
   const p = c.actuarial?.pricing
-  if (!p) return defaultPricing()
+  if (!p) {
+    const inputs = actuarialInputs(c)
+    return defaultPricing((inputs.principals || 0) + (inputs.dependents || 0))
+  }
   // Backfill any assumptions added since this record was saved.
   const defaults = defaultAssumptions()
   const byKey = new Map(p.assumptions.map((a) => [a.key, a]))
