@@ -82,13 +82,6 @@ export default function ActuarialDashboard() {
       return name ? <span>{name}</span> : <Text type="secondary">Unassigned</Text>
     }
 
-    const stageCell = (c: Case) => (
-      <div style={{ lineHeight: 1.5 }}>
-        <div>{ACTUARIAL_AREA_LABELS[currentArea(c)]}</div>
-        <ActuarialStatusTag status={actuarialStatus(c)} />
-      </div>
-    )
-
     const nextCell = (c: Case) => {
       const n = nextActuarialAction(c)
       return (
@@ -124,7 +117,6 @@ export default function ActuarialDashboard() {
       { title: 'Product', key: 'product', width: 90, render: (_, c) => c.company.productType },
       { title: 'Request', key: 'request', width: 140, render: (_, c) => requestCell(c) },
       { title: 'Analyst', key: 'analyst', width: 130, render: (_, c) => analystCell(c) },
-      { title: 'Work area & status', key: 'stage', width: 170, render: (_, c) => stageCell(c) },
       { title: 'Next action', key: 'next', width: 180, render: (_, c) => nextCell(c) },
       { title: 'Dates', key: 'dates', width: 150, render: (_, c) => datesCell(c) },
       { title: 'Action', key: 'action', width: 150, align: 'right', fixed: 'right', render: (_, c) => actionCell(c) },
