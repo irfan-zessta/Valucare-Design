@@ -24,6 +24,7 @@ import {
 } from '../../domain/actuarial'
 import { ActuarialStepper, ActuarialStatusTag } from './shared'
 import { ReviewRequest } from './areas/ReviewRequest'
+import { InputsBenefits } from './areas/InputsBenefits'
 import { AreaPlaceholder } from './areas/AreaPlaceholder'
 import { RequestSupporting } from './RequestSupporting'
 
@@ -105,6 +106,8 @@ export default function ActuarialRequestWorkspace() {
       <Space orientation="vertical" size="large" style={{ display: 'flex' }}>
         {activeArea === 'review' ? (
           <ReviewRequest {...areaProps} />
+        ) : activeArea === 'inputs' ? (
+          <InputsBenefits {...areaProps} />
         ) : (
           <AreaPlaceholder area={activeArea} onBack={() => goArea('review')} />
         )}

@@ -379,6 +379,41 @@ export interface ActuarialAssessment {
   assessedAt?: string
 }
 
+/** A single benefit plan the analyst will price (Inputs & Benefits). */
+export interface BenefitPlanInput {
+  id: string
+  name: string // e.g. "Plan A (Private)"
+  roomBoard: string // e.g. "Private — up to ₱4,000/day"
+  mbl: number // Maximum Benefit Limit, in pesos
+  dependentsAllowed?: number // qualified dependents per principal
+}
+
+/**
+ * Inputs & Benefits — the structured pricing inputs the analyst finalises from
+ * the Sales rate request: the benefit plans to price, the confirmed member
+ * census / demographics, and the pricing assumptions (loadings) that feed the
+ * Pricing & Rate Sheet area.
+ */
+export interface ActuarialInputs {
+  plans: BenefitPlanInput[]
+  // Confirmed census (defaults seeded from the franchise estimates).
+  principals: number
+  dependents: number
+  averageAge?: number // years
+  femaleRatio?: number // % of lives that are female
+  // Prior experience basis.
+  priorExperience: 'none' | 'available'
+  basisNotes?: string
+  // Pricing assumptions / loadings, as percentages.
+  targetLossRatio?: number // expected claims as % of premium
+  adminLoading?: number // % loading for administration
+  commission?: number // % intermediary commission
+  contingency?: number // % contingency / risk margin
+  // Workflow stamp when the analyst completes the area.
+  completedAt?: string
+  completedBy?: string
+}
+
 export interface ActuarialWork {
   status: ActuarialStatus
   /** Mirrors quotation.requestRef; kept here for convenience. */
@@ -398,6 +433,8 @@ export interface ActuarialWork {
   receivedAt?: string
   startedReviewAt?: string
   assessment?: ActuarialAssessment
+  /** Structured pricing inputs captured in Inputs & Benefits. */
+  inputs?: ActuarialInputs
   /** When work last paused for a Sales clarification (awaiting-Sales clock). */
   awaitingSalesSince?: string
   /** Latest released rate-sheet version, when a package has been released. */

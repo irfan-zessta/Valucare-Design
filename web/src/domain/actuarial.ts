@@ -12,8 +12,10 @@
 // ===========================================================================
 import type {
   ActuarialAreaId,
+  ActuarialInputs,
   ActuarialStatus,
   ActuarialWork,
+  BenefitPlanInput,
   Case,
 } from './types'
 import { ACTUARIAL_AREA_ORDER } from './types'
@@ -201,6 +203,67 @@ export function blankActuarialWork(c: Case): ActuarialWork {
 /** Return the existing record or a derived blank one (never mutates). */
 export function ensureActuarial(c: Case): ActuarialWork {
   return c.actuarial ?? blankActuarialWork(c)
+}
+
+// --- Inputs & Benefits defaults ---------------------------------------------
+// Seed the structured pricing inputs from the Sales rate request + franchise.
+// Only used to pre-fill a fresh Inputs & Benefits screen; the analyst edits and
+// saves from there. Parses the free-text rate request into plan rows so the
+// analyst starts from Sales' ask rather than a blank table.
+
+/** Parse the first peso amount out of a string (e.g. "₱200,000" → 200000). */
+function parsePeso(s: string): number {
+  const m = s.replace(/,/g, '').match(/\d+/)
+  return m ? Number(m[0]) : 0
+}
+
+/** Build benefit-plan rows from the rate request's free-text fields. */
+export function plansFromRateRequest(c: Case): BenefitPlanInput[] {
+  const rr = c.quotation.rateRequest
+  const names = (rr?.requestedPlans ?? '').split(',').map((s) => s.trim()).filter(Boolean)
+  const rooms = (rr?.roomBoard ?? '').split('/').map((s) => s.trim()).filter(Boolean)
+  // Split on separators between amounts (·, /, |, newlines) — NOT the comma,
+  // which is a thousands separator inside each amount (₱200,000).
+  const mbls = (rr?.mblOptions ?? '').split(/[·/|\n]/).map((s) => s.trim()).filter(Boolean)
+  const depMatch = (rr?.dependentCoverage ?? '').match(/\d+/)
+  const dependentsAllowed = depMatch ? Number(depMatch[0]) : undefined
+
+  if (!names.length) return []
+  return names.map((name, i) => ({
+    id: `plan-${i + 1}`,
+    name,
+    roomBoard: rooms[i] ?? rooms[0] ?? '',
+    mbl: mbls[i] ? parsePeso(mbls[i]) : 0,
+    dependentsAllowed,
+  }))
+}
+
+/** A fully-seeded set of inputs to pre-fill the Inputs & Benefits screen. */
+export function defaultActuarialInputs(c: Case): ActuarialInputs {
+  const principals = c.franchise.estimatedPrincipals ?? 0
+  const dependents = c.franchise.estimatedDependents ?? 0
+  const reqs = c.quotation.requirements ?? []
+  const hasExperience = reqs.some(
+    (r) => r.key === 'utilization' && r.status === 'Received',
+  )
+  return {
+    plans: plansFromRateRequest(c),
+    principals,
+    dependents,
+    averageAge: 34,
+    femaleRatio: 48,
+    priorExperience: hasExperience ? 'available' : 'none',
+    basisNotes: '',
+    targetLossRatio: 80,
+    adminLoading: 10,
+    commission: 5,
+    contingency: 5,
+  }
+}
+
+/** The inputs to render — persisted record if present, else seeded defaults. */
+export function actuarialInputs(c: Case): ActuarialInputs {
+  return c.actuarial?.inputs ?? defaultActuarialInputs(c)
 }
 
 // --- Sample data enrichment (explicit "Load sample data" action) ------------
