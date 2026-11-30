@@ -156,12 +156,8 @@ export function ReviewRequest({ c, patch, goArea, role, user }: ActuarialRequest
 
   return (
     <>
-      {/* Assignment / status banner */}
-      {a.status === 'unassigned' ? (
-        <Alert type="warning" showIcon
-          message="This request isn’t assigned yet."
-          description="The Actuarial Supervisor assigns it to an analyst before review begins." />
-      ) : awaiting ? (
+      {/* Status banner */}
+      {awaiting ? (
         <Alert type="info" showIcon
           message={`Awaiting Sales response${a.awaitingSalesSince ? ` · ${daysSince(a.awaitingSalesSince)} day(s)` : ''}`}
           description={answered
