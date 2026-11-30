@@ -217,8 +217,7 @@ export default function ActuarialDashboard() {
         return true
       },
       extraViews: [
-        { value: 'awaiting-sales', label: 'Awaiting Sales', predicate: (c: Case) => actuarialStatus(c) === 'awaiting-sales', insertAfter: 'in-progress' },
-        { value: 'for-approval', label: 'For approval', predicate: (c: Case) => actuarialStatus(c) === 'for-approval', insertAfter: 'in-progress' },
+        { value: 'new-request', label: 'New Request', predicate: (c: Case) => actuarialStatus(c) === 'unassigned', insertAfter: 'all' },
       ],
       inProgressColumns,
       completedColumns,
