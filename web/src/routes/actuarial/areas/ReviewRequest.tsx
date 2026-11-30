@@ -18,10 +18,10 @@ import { canActuarial } from '../../../domain/access'
 import { DEMO_USERS } from '../../../domain/demoRoster'
 import { ensureActuarial } from '../../../domain/actuarial'
 import { ACTUARIAL_AREA_LABELS } from '../../../domain/types'
-import { formatDate, formatDateTime } from '../../../lib/format'
+import { formatDate } from '../../../lib/format'
 import type { ActuarialRequestProps } from '../shared'
 
-const { Text, Paragraph } = Typography
+const { Text } = Typography
 const now = () => new Date().toISOString()
 
 const ANALYSTS = DEMO_USERS.filter((u) => u.role === 'actuarial-analyst')
@@ -313,40 +313,6 @@ export function ReviewRequest({ c, patch, goArea, role, user }: ActuarialRequest
             )}
           </div>
         </div>
-      </FormSection>
-
-      {/* 4 · Clarifications (kept on the same request, submissions preserved) */}
-      <FormSection wide title="Clarifications with Sales"
-        description="Questions raised on this request and the responses from Sales. Original submissions and timestamps are preserved.">
-        {clarifications.length === 0 ? (
-          <Text type="secondary">No clarifications raised.</Text>
-        ) : (
-          <Space orientation="vertical" size="small" style={{ display: 'flex' }}>
-            {clarifications.map((cl, i) => (
-              <div key={i} style={{ border: '1px solid #f0f0f0', borderRadius: 8, padding: '10px 12px' }}>
-                <Space size="small" style={{ marginBottom: 4 }}>
-                  <Tag color={cl.raisedBy === 'Actuarial' ? 'purple' : 'blue'}>{cl.raisedBy ?? 'Actuarial'}</Tag>
-                  <Text type="secondary" style={{ fontSize: 12 }}>{formatDateTime(cl.askedAt)}</Text>
-                </Space>
-                <div>{cl.question}</div>
-                {cl.answer ? (
-                  <div style={{ marginTop: 8, paddingTop: 8, borderTop: '1px dashed #f0f0f0' }}>
-                    <Space size="small" style={{ marginBottom: 4 }}>
-                      <Tag color="green">Sales response</Tag>
-                      {cl.answeredAt && <Text type="secondary" style={{ fontSize: 12 }}>{formatDateTime(cl.answeredAt)}</Text>}
-                    </Space>
-                    <div>{cl.answer}</div>
-                  </div>
-                ) : (
-                  <div style={{ marginTop: 6 }}><Tag color="gold">Awaiting Sales response</Tag></div>
-                )}
-              </div>
-            ))}
-          </Space>
-        )}
-        <Paragraph type="secondary" style={{ fontSize: 12, marginTop: 10, marginBottom: 0 }}>
-          Sales answers clarifications from the New Business case (Prepare Quotation). The response appears here when received.
-        </Paragraph>
       </FormSection>
 
       {/* Action bar — assign / start / clarify / continue, gated by capability */}
