@@ -414,6 +414,16 @@ export interface ActuarialInputs {
   completedBy?: string
 }
 
+/** A reviewer's decision in Review & Approval (approve / return for correction). */
+export interface ActuarialApproval {
+  decision: 'approved' | 'returned'
+  by: string
+  role: string
+  at: string
+  revision: number
+  reason?: string // required when returned
+}
+
 export interface ActuarialWork {
   status: ActuarialStatus
   /** Mirrors quotation.requestRef; kept here for convenience. */
@@ -441,6 +451,8 @@ export interface ActuarialWork {
   awaitingSalesSince?: string
   /** Latest released rate-sheet version, when a package has been released. */
   releasedVersion?: number
+  /** Review & Approval decisions recorded against this request. */
+  approvals?: ActuarialApproval[]
 }
 
 // --- The case ---------------------------------------------------------------
