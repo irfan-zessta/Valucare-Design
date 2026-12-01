@@ -16,7 +16,7 @@ import { withEvent } from '../../../../domain/caseHistory'
 import { canActuarial } from '../../../../domain/access'
 import { actuarialInputs, ensureActuarial } from '../../../../domain/actuarial'
 import {
-  buildDraft, computePricing, ensurePricing, PRICING_STEPS,
+  appendVersion, buildDraft, computePricing, ensurePricing, PRICING_STEPS,
   type DraftRateSheet, type PricingStepId,
 } from '../../../../domain/actuarialPricing'
 import { ACTUARIAL_AREA_LABELS } from '../../../../domain/types'
@@ -81,10 +81,14 @@ export function PricingRateSheet({ c, patch, goArea, role, user }: ActuarialRequ
   // ---- Draft lifecycle -----------------------------------------------------
   const onCreate = () => {
     if (result.errors > 0) { message.error('Resolve pricing errors before creating a draft.'); return }
-    patch((prev) => withEvent(
-      { ...prev, actuarial: { ...ensureActuarial(prev), pricing: { ...ensurePricing(prev), draft: buildDraft(c, result, preparedBy, null), step: 'draft' } } },
-      user, { action: 'Created draft rate sheet', area: ACTUARIAL_AREA_LABELS.pricing },
-    ))
+    patch((prev) => {
+      const p = ensurePricing(prev)
+      const draft = buildDraft(c, result, preparedBy, null)
+      return withEvent(
+        { ...prev, actuarial: { ...ensureActuarial(prev), pricing: { ...p, draft, step: 'draft', versions: appendVersion(p.versions, draft) } } },
+        user, { action: 'Created draft rate sheet', area: ACTUARIAL_AREA_LABELS.pricing },
+      )
+    })
     setStep('draft')
     message.success('Draft rate sheet created.')
   }
@@ -92,7 +96,11 @@ export function PricingRateSheet({ c, patch, goArea, role, user }: ActuarialRequ
   const onUpdateFromPricing = () => {
     patch((prev) => {
       const p = ensurePricing(prev)
-      return { ...prev, actuarial: { ...ensureActuarial(prev), pricing: { ...p, draft: buildDraft(c, result, preparedBy, p.draft) } } }
+      // Backfill the prior version for drafts that predate version tracking, so
+      // the version list keeps the earlier revision rather than losing it.
+      const history = p.versions?.length ? p.versions : (p.draft ? appendVersion(undefined, p.draft) : [])
+      const draft = buildDraft(c, result, preparedBy, p.draft)
+      return { ...prev, actuarial: { ...ensureActuarial(prev), pricing: { ...p, draft, versions: appendVersion(history, draft) } } }
     })
     message.success('Draft updated to match current pricing.')
   }

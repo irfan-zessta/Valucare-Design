@@ -84,6 +84,19 @@ export interface ActuarialPricing {
   utilOverride?: number | null
   utilOverrideReason?: string
   draft?: DraftRateSheet | null
+  // History of rate-sheet versions — one entry per create / revise, newest last.
+  versions?: RateSheetVersion[]
+}
+
+/** A lightweight snapshot of one rate-sheet revision, for the version list. */
+export interface RateSheetVersion {
+  rsId: string
+  revision: number
+  event: 'created' | 'revised'
+  at: string
+  preparedBy: string
+  headcount: number
+  total: number
 }
 
 export function defaultPricing(totalMembers = 0): ActuarialPricing {
@@ -449,4 +462,18 @@ export function buildDraft(c: Case, r: PricingResult, preparedBy: string, prev?:
     paymentModes: { annual: r.payAnnual, semiAnnual: r.paySemiAnnual, quarterly: r.payQuarterly },
     sob: pricingBenefits(),
   }
+}
+
+/** Append a version-list entry for a freshly built/revised draft. */
+export function appendVersion(versions: RateSheetVersion[] | undefined, draft: DraftRateSheet): RateSheetVersion[] {
+  const entry: RateSheetVersion = {
+    rsId: draft.rsId,
+    revision: draft.revision,
+    event: draft.revision <= 1 ? 'created' : 'revised',
+    at: draft.updatedAt,
+    preparedBy: draft.preparedBy,
+    headcount: draft.headcount,
+    total: draft.total,
+  }
+  return [...(versions ?? []), entry]
 }
