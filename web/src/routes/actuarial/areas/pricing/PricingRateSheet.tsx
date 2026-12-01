@@ -152,7 +152,7 @@ export function PricingRateSheet({ c, patch, goArea, role, user }: ActuarialRequ
                 pricing.draft ? (
                   <Button type="primary" icon={<SendOutlined />} disabled={result.errors > 0}
                     onClick={() => onSubmit(pricing.draft!.wording)}>
-                    Submit for approval ›
+                    Submit for approval
                   </Button>
                 ) : (
                   <Button type="primary" icon={<FileAddOutlined />} disabled={result.errors > 0}
@@ -203,7 +203,7 @@ export function PricingRateSheet({ c, patch, goArea, role, user }: ActuarialRequ
             <div className="app-form-floatbar__actions">
               {step !== 'draft' && (
                 <Button type="primary" icon={<CheckCircleOutlined />} onClick={advance}>
-                  {stepMeta.primary} ›
+                  {stepMeta.primary}
                 </Button>
               )}
               {step === 'draft' && pricing.draft && !readOnly && (
