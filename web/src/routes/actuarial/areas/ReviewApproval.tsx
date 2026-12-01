@@ -10,7 +10,7 @@
 // approve their own work (maker-checker).
 // ===========================================================================
 import { useState } from 'react'
-import { Alert, App, Button, Descriptions, Modal, Result, Table, Tag, Timeline, Typography } from 'antd'
+import { Alert, App, Button, Descriptions, Modal, Result, Table, Typography } from 'antd'
 import { AuditOutlined, CheckCircleOutlined, RollbackOutlined } from '@ant-design/icons'
 import { FormSection } from '../../../components/ui/FormSection'
 import { RemarksField } from '../../../components/comments/RemarksField'
@@ -25,7 +25,6 @@ import { peso, peso2 } from './pricing/pricingShared'
 
 const { Text, Paragraph } = Typography
 const now = () => new Date().toISOString()
-const when = (iso?: string) => (iso ? new Date(iso).toLocaleString() : '—')
 
 export function ReviewApproval({ c, patch, goArea, role, user }: ActuarialRequestProps) {
   const { message } = App.useApp()
@@ -34,7 +33,6 @@ export function ReviewApproval({ c, patch, goArea, role, user }: ActuarialReques
   const pricing = ensurePricing(c)
   const draft = pricing.draft
   const result = computePricing(c)
-  const approvals = a.approvals ?? []
 
   const [reason, setReason] = useState('')
   const [returning, setReturning] = useState(false)
@@ -176,24 +174,8 @@ export function ReviewApproval({ c, patch, goArea, role, user }: ActuarialReques
         Linked Schedule of Benefits: {draft.sob.length} benefit line(s) · rev {draft.revision}.
       </Paragraph>
 
-      {/* Decision history */}
-      {approvals.length > 0 && (
-        <>
-          <Text strong>Decision history</Text>
-          <Timeline style={{ marginTop: 12 }}
-            items={approvals.map((ap) => ({
-              color: ap.decision === 'approved' ? 'green' : 'orange',
-              children: (
-                <div>
-                  <Tag color={ap.decision === 'approved' ? 'green' : 'orange'}>{ap.decision === 'approved' ? 'Approved' : 'Returned'}</Tag>
-                  <Text>{ap.by} · {ap.role}</Text>
-                  <div style={{ fontSize: 12, color: '#8c93a0' }}>{when(ap.at)} · rev {ap.revision}</div>
-                  {ap.reason && <div style={{ fontSize: 13, marginTop: 2 }}>Reason: {ap.reason}</div>}
-                </div>
-              ),
-            }))} />
-        </>
-      )}
+      {/* Rate-sheet revision & decision history live in the "Rate sheet &
+          versions" card below this panel. */}
 
       {/* Informational states — the decision actions live on the floating bar */}
       {pending && isMaker && (

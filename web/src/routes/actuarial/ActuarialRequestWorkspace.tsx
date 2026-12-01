@@ -29,6 +29,7 @@ import { PricingRateSheet } from './areas/pricing/PricingRateSheet'
 import { ReviewApproval } from './areas/ReviewApproval'
 import { AreaPlaceholder } from './areas/AreaPlaceholder'
 import { RequestSupporting } from './RequestSupporting'
+import { RateSheetVersions } from './RateSheetVersions'
 
 const AREAS = new Set<string>(ACTUARIAL_AREA_ORDER)
 
@@ -117,7 +118,7 @@ export default function ActuarialRequestWorkspace() {
         ) : (
           <AreaPlaceholder area={activeArea} onBack={() => goArea('review')} />
         )}
-        <RequestSupporting c={c} />
+        {activeArea === 'approval' ? <RateSheetVersions c={c} /> : <RequestSupporting c={c} />}
       </Space>
     </div>
   )
