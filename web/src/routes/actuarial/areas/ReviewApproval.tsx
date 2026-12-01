@@ -38,7 +38,6 @@ export function ReviewApproval({ c, patch, goArea, role, user }: ActuarialReques
   const [returning, setReturning] = useState(false)
 
   const submitted = ['for-approval', 'approved', 'released'].includes(a.status)
-  const decided = ['approved', 'released'].includes(a.status)
   const canApprove = canActuarial(role, 'approve')
   const isMaker = a.assignedAnalystId === user.id
   const pending = a.status === 'for-approval'
@@ -122,12 +121,6 @@ export function ReviewApproval({ c, patch, goArea, role, user }: ActuarialReques
     <>
     <FormSection wide title="Review & Approval"
       description="Review the submitted rate-sheet package and either approve it for release or return it to the analyst for correction.">
-
-      {decided && (
-        <Alert type={a.status === 'released' ? 'success' : 'info'} showIcon style={{ marginBottom: 16 }}
-          message={a.status === 'released' ? 'This package has been released to Sales.' : 'This rate sheet is approved and ready for release.'}
-          description={<Button size="small" type="primary" onClick={() => goArea('release')}>Go to Release &amp; Tracking</Button>} />
-      )}
 
       {/* Package summary */}
       <Descriptions size="small" column={2} bordered style={{ marginBottom: 16 }}
