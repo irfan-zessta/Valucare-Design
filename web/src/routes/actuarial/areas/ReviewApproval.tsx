@@ -10,9 +10,11 @@
 // approve their own work (maker-checker).
 // ===========================================================================
 import { useState } from 'react'
-import { Alert, App, Button, Descriptions, Input, Modal, Result, Table, Tag, Timeline, Typography } from 'antd'
+import { Alert, App, Button, Descriptions, Modal, Result, Table, Tag, Timeline, Typography } from 'antd'
 import { AuditOutlined, CheckCircleOutlined, RollbackOutlined } from '@ant-design/icons'
 import { FormSection } from '../../../components/ui/FormSection'
+import { RemarksField } from '../../../components/comments/RemarksField'
+import { useRemarkComment } from '../../../components/comments/useRemarkComment'
 import { withEvent } from '../../../domain/caseHistory'
 import { canActuarial, roleLabel } from '../../../domain/access'
 import { ensureActuarial } from '../../../domain/actuarial'
@@ -27,6 +29,7 @@ const when = (iso?: string) => (iso ? new Date(iso).toLocaleString() : '—')
 
 export function ReviewApproval({ c, patch, goArea, role, user }: ActuarialRequestProps) {
   const { message } = App.useApp()
+  const postRemark = useRemarkComment()
   const a = ensureActuarial(c)
   const pricing = ensurePricing(c)
   const draft = pricing.draft
@@ -107,7 +110,13 @@ export function ReviewApproval({ c, patch, goArea, role, user }: ActuarialReques
         { action: `Returned rate sheet for correction — ${reason.trim()}`, area: ACTUARIAL_AREA_LABELS.approval, to: ACTUARIAL_AREA_LABELS.pricing },
       )
     })
-    message.warning('Returned to the analyst for correction.')
+    // Mirror the reason into the case Comments thread and notify anyone @mentioned —
+    // the same convention every other remarks field in the app follows.
+    const tagged = postRemark({ caseId: c.id, caseName: c.company.name, label: 'Returned for correction' }, reason)
+    const who = tagged.length ? ` — ${tagged.map((t) => `@${t.name}`).join(', ')} notified` : ''
+    setReturning(false)
+    setReason('')
+    message.warning(`Returned to the analyst for correction.${who}`)
     goArea('pricing')
   }
 
@@ -211,10 +220,13 @@ export function ReviewApproval({ c, patch, goArea, role, user }: ActuarialReques
     )}
 
     {/* Return-for-correction reason */}
-    <Modal open={returning} title="Return for correction" okText="Confirm return" okButtonProps={{ danger: true }}
+    <Modal open={returning} title="Return for correction" okText="Confirm return"
+      okButtonProps={{ danger: true, disabled: !reason.trim() }}
       onOk={onReturn} onCancel={() => { setReturning(false); setReason('') }}>
-      <p style={{ marginTop: 0 }}>Tell the analyst what to correct — this sends the rate sheet back to Pricing &amp; Rate Sheet.</p>
-      <Input.TextArea rows={3} placeholder="Reason for returning" value={reason} onChange={(e) => setReason(e.target.value)} />
+      <p style={{ marginTop: 0 }}>Tell the analyst what to correct — this sends the rate sheet back to Pricing &amp; Rate Sheet, and posts to the request’s Comments thread.</p>
+      <RemarksField value={reason} onChange={setReason}
+        placeholder="Reason for returning — type @ to mention a teammate"
+        ariaLabel="Reason for returning" />
     </Modal>
     </>
   )
