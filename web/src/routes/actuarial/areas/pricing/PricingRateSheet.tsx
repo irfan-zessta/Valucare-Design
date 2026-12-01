@@ -9,7 +9,7 @@
 // Submitting the draft advances the request to Review & Approval.
 // ===========================================================================
 import { useEffect, useState } from 'react'
-import { App, Alert, Button } from 'antd'
+import { App, Alert, Button, Empty } from 'antd'
 import { CheckCircleOutlined, DatabaseOutlined, EyeOutlined, FileAddOutlined, SaveOutlined, SendOutlined, TableOutlined, UnorderedListOutlined } from '@ant-design/icons'
 import { FormSection } from '../../../../components/ui/FormSection'
 import { withEvent } from '../../../../domain/caseHistory'
@@ -164,6 +164,18 @@ export function PricingRateSheet({ c, patch, goArea, role, user }: ActuarialRequ
             </div>
           </div>
         </>
+      ) : !sampleLoaded ? (
+        <>
+          <FormSection wide title="Pricing & Rate Sheet"
+            description="Load the sample data to begin — this request’s member data, assumptions, the per-plan rate build-up and the draft rate sheet all populate from the same model the full workbook uses.">
+            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No pricing data loaded yet">
+              <Button type="primary" icon={<DatabaseOutlined />} onClick={() => setSampleLoaded(true)}>Load sample data</Button>
+            </Empty>
+          </FormSection>
+          <div className="app-form-floatbar">
+            <Button icon={<TableOutlined />} onClick={() => setFullWorkbook(true)}>Open full workbook</Button>
+          </div>
+        </>
       ) : (
         <>
           {/* Active step */}
@@ -185,6 +197,9 @@ export function PricingRateSheet({ c, patch, goArea, role, user }: ActuarialRequ
           {/* Footer */}
           <div className="app-form-floatbar">
             <Button icon={<TableOutlined />} onClick={() => setFullWorkbook(true)}>Open full workbook</Button>
+            <Button type="text" icon={<DatabaseOutlined />} onClick={() => setSampleLoaded((v) => !v)}>
+              {sampleLoaded ? 'Clear sample data' : 'Load sample data'}
+            </Button>
             <div className="app-form-floatbar__actions">
               {step !== 'draft' && (
                 <Button type="primary" icon={<CheckCircleOutlined />} onClick={advance}>
