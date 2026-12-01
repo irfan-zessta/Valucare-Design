@@ -10,7 +10,7 @@
 // ===========================================================================
 import { useEffect, useState } from 'react'
 import { App, Alert, Button } from 'antd'
-import { CheckCircleOutlined, EyeOutlined, FileAddOutlined, SaveOutlined, SendOutlined, TableOutlined, UnorderedListOutlined } from '@ant-design/icons'
+import { CheckCircleOutlined, DatabaseOutlined, EyeOutlined, FileAddOutlined, SaveOutlined, SendOutlined, TableOutlined, UnorderedListOutlined } from '@ant-design/icons'
 import { FormSection } from '../../../../components/ui/FormSection'
 import { withEvent } from '../../../../domain/caseHistory'
 import { canActuarial } from '../../../../domain/access'
@@ -36,6 +36,8 @@ export function PricingRateSheet({ c, patch, goArea, role, user }: ActuarialRequ
   // View toggle: defaults to the full Excel-style workbook; the analyst can
   // switch to the guided 5-step flow via "Back to guided view".
   const [fullWorkbook, setFullWorkbook] = useState(true)
+  // Full workbook starts blank; "Load sample data" (floating bar) brings in the model.
+  const [sampleLoaded, setSampleLoaded] = useState(false)
   const a = ensureActuarial(c)
   const pricing = ensurePricing(c)
   const result = computePricing(c)
@@ -137,10 +139,13 @@ export function PricingRateSheet({ c, patch, goArea, role, user }: ActuarialRequ
     <>
       {fullWorkbook ? (
         <>
-          <PricingWorkbookGrid {...stepProps} />
+          <PricingWorkbookGrid {...stepProps} loaded={sampleLoaded} />
           <div className="app-form-floatbar">
             <Button icon={<UnorderedListOutlined />} onClick={() => setFullWorkbook(false)}>
               Back to guided view
+            </Button>
+            <Button type="text" icon={<DatabaseOutlined />} onClick={() => setSampleLoaded((v) => !v)}>
+              {sampleLoaded ? 'Clear sample data' : 'Load sample data'}
             </Button>
             <div className="app-form-floatbar__actions">
               {!readOnly && (
