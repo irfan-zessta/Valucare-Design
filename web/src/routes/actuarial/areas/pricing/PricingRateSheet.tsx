@@ -192,7 +192,7 @@ export function PricingRateSheet({ c, patch, goArea, role, user }: ActuarialRequ
                   <Button icon={<SaveOutlined />} onClick={() => onSaveWording(wording)}>Save draft</Button>
                   <Button type="primary" icon={<SendOutlined />} disabled={result.errors > 0}
                     onClick={() => onSubmit(wording)}>
-                    Submit for review ›
+                    Submit for review
                   </Button>
                 </>
               )}
