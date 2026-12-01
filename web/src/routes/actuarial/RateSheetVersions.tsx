@@ -102,17 +102,24 @@ export function RateSheetVersions({ c }: { c: Case }) {
         <Text type="secondary" style={{ fontSize: 13 }}>No decisions recorded yet — awaiting first review.</Text>
       ) : (
         <Timeline style={{ marginTop: 12 }}
-          items={approvals.map((ap) => ({
-            color: ap.decision === 'approved' ? 'green' : 'orange',
-            children: (
-              <div>
-                <Tag color={ap.decision === 'approved' ? 'green' : 'orange'}>{ap.decision === 'approved' ? 'Approved' : 'Returned'}</Tag>
-                <Text>{ap.by} · {ap.role}</Text>
-                <div style={{ fontSize: 12, color: '#8c93a0' }}>{formatDateTime(ap.at)} · rev {ap.revision}</div>
-                {ap.reason && <div style={{ fontSize: 13, marginTop: 2 }}>Reason: {ap.reason}</div>}
-              </div>
-            ),
-          }))} />
+          items={approvals.map((ap) => {
+            const color = ap.decision === 'approved' ? 'green' : ap.decision === 'released' ? 'blue' : 'orange'
+            const label = ap.decision === 'approved' ? 'Approved' : ap.decision === 'released' ? 'Sent to Sales' : 'Returned'
+            return {
+              color,
+              children: (
+                <div>
+                  <Tag color={color}>{label}</Tag>
+                  <Text>{ap.by} · {ap.role}</Text>
+                  <div style={{ fontSize: 12, color: '#8c93a0' }}>
+                    {formatDateTime(ap.at)} · rev {ap.revision}
+                    {ap.decision === 'released' && ap.rateSheetVersion != null ? ` · rate sheet v${ap.rateSheetVersion}` : ''}
+                  </div>
+                  {ap.reason && <div style={{ fontSize: 13, marginTop: 2 }}>Reason: {ap.reason}</div>}
+                </div>
+              ),
+            }
+          })} />
       )}
 
       {/* Rate-sheet viewer — full line detail for the current revision; a summary

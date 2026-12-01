@@ -12,12 +12,11 @@
 // Sales returns the sheet, both the Supervisor and the assigned Analyst are
 // notified (see domain/notifications.ts) and can revise & re-release from here.
 // ===========================================================================
-import { App, Alert, Button, Descriptions, Result, Typography } from 'antd'
+import { App, Alert, Button, Descriptions, Result } from 'antd'
 import { CheckCircleOutlined, RocketOutlined, SendOutlined } from '@ant-design/icons'
 import { FormSection } from '../../../components/ui/FormSection'
-import { formatDateTime } from '../../../lib/format'
 import { withEvent } from '../../../domain/caseHistory'
-import { canActuarial } from '../../../domain/access'
+import { canActuarial, roleLabel } from '../../../domain/access'
 import { ensureActuarial } from '../../../domain/actuarial'
 import { ensurePricing } from '../../../domain/actuarialPricing'
 import { uid } from '../../../domain/ids'
@@ -26,7 +25,6 @@ import { sampleRateSchedule } from '../../workareas/ProposalRateSchedule'
 import type { ActuarialRequestProps } from '../shared'
 import { peso } from './pricing/pricingShared'
 
-const { Text, Paragraph } = Typography
 const now = () => new Date().toISOString()
 
 export function ReleaseTracking({ c, patch, goArea, role, user }: ActuarialRequestProps) {
@@ -57,15 +55,12 @@ export function ReleaseTracking({ c, patch, goArea, role, user }: ActuarialReque
     )
   }
 
-  // ---- What Sales has done with the released sheet -------------------------
-  const sheets = c.quotation.rateSheets ?? []
-  const selectedSheet = sheets.find((s) => s.status === 'selected')
+  // Sales returned the released sheet for clarification (drives the re-release bar).
   const clarifications = c.quotation.clarifications ?? []
   const lastClarification = clarifications.at(-1)
   const returnedBySales =
     c.quotation.status === 'clarification' && lastClarification?.raisedBy === 'Sales'
   const releasedVersion = a.releasedVersion ?? draft?.revision
-  const releasedSheet = sheets.at(-1)
 
   // ---- Release action ------------------------------------------------------
   const onRelease = () => {
@@ -100,6 +95,10 @@ export function ReleaseTracking({ c, patch, goArea, role, user }: ActuarialReque
             currentArea: 'release',
             completedAreas,
             releasedVersion: draft?.revision ?? version,
+            approvals: [
+              ...(cur.approvals ?? []),
+              { decision: 'released', by: user.name, role: roleLabel(role), at: now(), revision: cur.revision, rateSheetVersion: version },
+            ],
           },
         },
         user,
@@ -138,7 +137,15 @@ export function ReleaseTracking({ c, patch, goArea, role, user }: ActuarialReque
                 : cl,
             ),
           },
-          actuarial: { ...cur, status: 'released', releasedVersion: draft?.revision ?? version },
+          actuarial: {
+            ...cur,
+            status: 'released',
+            releasedVersion: draft?.revision ?? version,
+            approvals: [
+              ...(cur.approvals ?? []),
+              { decision: 'released', by: user.name, role: roleLabel(role), at: now(), revision: cur.revision, rateSheetVersion: version },
+            ],
+          },
         },
         user,
         { action: `Re-released revised rate sheet v${version} to Sales`, area: ACTUARIAL_AREA_LABELS.release },
@@ -175,36 +182,8 @@ export function ReleaseTracking({ c, patch, goArea, role, user }: ActuarialReque
           )
         )}
 
-        {/* ---- Released: tracking -------------------------------------------- */}
-        {released && (
-          <>
-            <Alert type="success" showIcon style={{ marginBottom: 16 }}
-              message={`Released to Sales${releasedSheet ? ` · v${releasedSheet.version}` : ''}`}
-              description={releasedSheet ? `Sent ${formatDateTime(releasedSheet.receivedAt)} by ${releasedSheet.preparedBy}.` : 'The rate sheet has been released to Sales.'} />
-
-            <Text strong style={{ display: 'block', marginBottom: 8 }}>Sales tracking</Text>
-            {returnedBySales ? (
-              <Alert type="warning" showIcon
-                message="Sales returned the rate sheet for clarification"
-                description={
-                  <>
-                    <Paragraph style={{ marginBottom: 8 }}>{lastClarification?.question}</Paragraph>
-                    <Text type="secondary" style={{ fontSize: 12 }}>
-                      Returned {lastClarification?.askedAt ? formatDateTime(lastClarification.askedAt) : '—'}. The Supervisor and the assigned analyst were notified.
-                    </Text>
-                  </>
-                } />
-            ) : selectedSheet ? (
-              <Alert type="success" showIcon
-                message={`Sales selected rate sheet v${selectedSheet.version}`}
-                description="Sales picked this version and is preparing the proposal." />
-            ) : (
-              <Alert type="info" showIcon
-                message="Awaiting Sales review"
-                description="Sales has received the rate sheet and will select a version or return it for clarification." />
-            )}
-          </>
-        )}
+        {/* Released status + Sales tracking are recorded in the Decision history
+            timeline on the Rate sheet & versions card below, not duplicated here. */}
       </FormSection>
 
       {/* ---- Release action — on the floating action bar ---------------------- */}

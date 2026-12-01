@@ -414,14 +414,21 @@ export interface ActuarialInputs {
   completedBy?: string
 }
 
-/** A reviewer's decision in Review & Approval (approve / return for correction). */
+/**
+ * A decision recorded against a request: a Review & Approval outcome
+ * (approve / return for correction) or a Release & Tracking release
+ * ('released' — the rate sheet was sent to Sales). All land on the same
+ * decision-history timeline.
+ */
 export interface ActuarialApproval {
-  decision: 'approved' | 'returned'
+  decision: 'approved' | 'returned' | 'released'
   by: string
   role: string
   at: string
   revision: number
   reason?: string // required when returned
+  /** The rate-sheet version that was sent, for 'released' entries. */
+  rateSheetVersion?: number
 }
 
 export interface ActuarialWork {
