@@ -43,7 +43,7 @@ export function HeaderNotifications() {
   const triggerRef = useRef<HTMLSpanElement>(null)
 
   // Notifications follow the active persona + permissions, from real records.
-  const notifications = useMemo(() => deriveNotifications(role, can, cases), [role, can, cases])
+  const notifications = useMemo(() => deriveNotifications(role, can, cases, user.id), [role, can, cases, user.id])
   const unreadCount = useMemo(
     () => notifications.reduce((n, item) => (readIds.has(item.id) ? n : n + 1), 0),
     [notifications, readIds],

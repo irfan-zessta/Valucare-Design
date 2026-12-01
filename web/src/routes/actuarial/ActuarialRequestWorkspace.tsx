@@ -27,7 +27,7 @@ import { ReviewRequest } from './areas/ReviewRequest'
 import { InputsBenefits } from './areas/InputsBenefits'
 import { PricingRateSheet } from './areas/pricing/PricingRateSheet'
 import { ReviewApproval } from './areas/ReviewApproval'
-import { AreaPlaceholder } from './areas/AreaPlaceholder'
+import { ReleaseTracking } from './areas/ReleaseTracking'
 import { RequestSupporting } from './RequestSupporting'
 import { RateSheetVersions } from './RateSheetVersions'
 
@@ -116,9 +116,9 @@ export default function ActuarialRequestWorkspace() {
         ) : activeArea === 'approval' ? (
           <ReviewApproval {...areaProps} />
         ) : (
-          <AreaPlaceholder area={activeArea} onBack={() => goArea('review')} />
+          <ReleaseTracking {...areaProps} />
         )}
-        {activeArea === 'approval' ? <RateSheetVersions c={c} /> : <RequestSupporting c={c} />}
+        {activeArea === 'approval' || activeArea === 'release' ? <RateSheetVersions c={c} /> : <RequestSupporting c={c} />}
       </Space>
     </div>
   )

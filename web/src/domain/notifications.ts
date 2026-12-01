@@ -41,7 +41,7 @@ const completionAt = (c: Case) => c.coverage.activatedAt ?? c.coverage.effective
  * The single most salient notification for a case from a role's perspective, or
  * null when nothing about the case is noteworthy for that role right now.
  */
-function deriveForCase(role: RoleKey, can: CanFn, c: Case): AppNotification | null {
+function deriveForCase(role: RoleKey, can: CanFn, c: Case, userId?: string): AppNotification | null {
   if (!participatesInNb(role)) return null
 
   const company = c.company.name
@@ -97,6 +97,19 @@ function deriveForCase(role: RoleKey, can: CanFn, c: Case): AppNotification | nu
   // --- Actuarial: assigned rate requests -------------------------------------
   if (roleDepartment(role) === 'Actuarial') {
     const to = `/actuarial/requests/${c.id}`
+    // The analyst only hears about requests assigned to them; the Supervisor / FA
+    // see the whole department queue. This keeps a return notification reaching
+    // BOTH the Supervisor and the assigned analyst, but no one else.
+    if (role === 'actuarial-analyst' && c.actuarial?.assignedAnalystId !== userId) return null
+
+    const clarifications = c.quotation.clarifications ?? []
+    const lastClarification = clarifications.at(-1)
+    // Sales returned the released rate sheet for clarification — surfaced to the
+    // Supervisor and the assigned analyst so either can revise & re-release.
+    if (c.quotation.status === 'clarification' && lastClarification?.raisedBy === 'Sales')
+      return base('returned', 'Rate sheet returned by Sales', 'Sales returned the rate sheet for clarification — review and revise.', lastClarification.askedAt, {
+        label: 'Review return', to: `/actuarial/requests/${c.id}/release`,
+      })
     if (c.quotation.status === 'submitted')
       return base('review', 'Rate request received', 'A quotation is ready for pricing.', c.quotation.rateRequest?.submittedAt, {
         label: 'Review request', to,
@@ -162,10 +175,10 @@ function deriveForCase(role: RoleKey, can: CanFn, c: Case): AppNotification | nu
 }
 
 /** All notifications for the active role, newest first. */
-export function deriveNotifications(role: RoleKey, can: CanFn, cases: Case[]): AppNotification[] {
+export function deriveNotifications(role: RoleKey, can: CanFn, cases: Case[], userId?: string): AppNotification[] {
   const out: AppNotification[] = []
   for (const c of cases) {
-    const n = deriveForCase(role, can, c)
+    const n = deriveForCase(role, can, c, userId)
     if (n) out.push(n)
   }
   return out.sort((a, b) => (a.at < b.at ? 1 : -1))
