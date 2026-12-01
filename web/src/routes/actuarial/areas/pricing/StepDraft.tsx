@@ -159,9 +159,10 @@ export function StepDraft(props: Props) {
         <Alert style={{ marginTop: 20 }} type="info" showIcon message="This version is protected — it has been submitted or beyond." />
       )}
 
-      {/* Preview modal — the formal rate sheet, matching the Sales-facing viewer */}
-      <Modal open={preview} onCancel={() => setPreview(false)} footer={null} width={1000}
-        title={`Rate sheet v${draft.revision} · draft · issued ${dayjs(draft.updatedAt ?? Date.now()).format('YYYY-MM-DD HH:mm')} by Actuarial`}>
+      {/* Preview modal — a fixed rectangular card; the rate sheet scrolls inside it. */}
+      <Modal open={preview} onCancel={() => setPreview(false)} footer={null} width={1000} centered
+        title={`Rate sheet v${draft.revision} · draft · issued ${dayjs(draft.updatedAt ?? Date.now()).format('YYYY-MM-DD HH:mm')} by Actuarial`}
+        styles={{ body: { maxHeight: '70vh', overflowY: 'auto', paddingRight: 12 } }}>
         <Tag color="gold" style={{ marginBottom: 12 }}>DRAFT — illustrative sample</Tag>
         <ProposalRateSchedule value={sampleRateSchedule()} editable={false} />
       </Modal>
