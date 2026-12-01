@@ -189,9 +189,6 @@ export function PricingRateSheet({ c, patch, goArea, role, user }: ActuarialRequ
           <div className="app-form-floatbar">
             <Button icon={<TableOutlined />} onClick={() => setFullWorkbook(true)}>Open full workbook</Button>
             <div className="app-form-floatbar__actions">
-              {stepIdx > 0 && (
-                <Button onClick={() => goStep(PRICING_STEPS[stepIdx - 1].id)}>‹ Back</Button>
-              )}
               {step !== 'draft' && (
                 <Button type="primary" icon={<CheckCircleOutlined />} onClick={advance}>
                   {stepMeta.primary} ›
