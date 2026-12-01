@@ -204,8 +204,8 @@ export function ReviewApproval({ c, patch, goArea, role, user }: ActuarialReques
       <div className="app-form-floatbar">
         <span style={{ fontSize: 13, fontWeight: 600, color: '#4b5563' }}>Your decision</span>
         <div className="app-form-floatbar__actions">
-          <Button type="primary" icon={<CheckCircleOutlined />} onClick={onApprove}>Approve</Button>
           <Button danger icon={<RollbackOutlined />} onClick={() => setReturning(true)}>Return for correction</Button>
+          <Button type="primary" icon={<CheckCircleOutlined />} onClick={onApprove}>Approve</Button>
         </div>
       </div>
     )}
