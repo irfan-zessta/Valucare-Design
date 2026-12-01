@@ -67,10 +67,21 @@ export function Spreadsheet({ sheets, onCellChange, readOnly, isEditable, colFor
   const [rowH, setRowH] = useState<Record<string, number>>({})           // "Sheet!row" -> height px
   const resizeRef = useRef<{ type: 'col' | 'row'; idx: number; start: number; startSize: number } | null>(null)
 
-  const sheet = sheets.find((s) => s.name === activeSheet) ?? sheets[0]
-  const engine = useMemo(() => new WorkbookEngine(sheets), [sheets])
+  // Added (free-form) pages + display-name overrides. Built-in sheets keep their
+  // real name (formulas reference it) and only get a display label.
+  const [extraSheets, setExtraSheets] = useState<WorkbookSheet[]>([])
+  const [labels, setLabels] = useState<Record<string, string>>({})       // realName -> display label
+  const [renaming, setRenaming] = useState<string | null>(null)
+  const [renameText, setRenameText] = useState('')
+
+  const allSheets = useMemo(() => [...sheets, ...extraSheets], [sheets, extraSheets])
+  const sheet = allSheets.find((s) => s.name === activeSheet) ?? allSheets[0]
+  const engine = useMemo(() => new WorkbookEngine(allSheets), [allSheets])
 
   if (!sheet) return null
+
+  const isCustomSheet = extraSheets.some((s) => s.name === sheet.name)
+  const labelOf = (name: string) => labels[name] ?? name
 
   const addedRows = extraRows[sheet.name] ?? 0
   const addedCols = extraCols[sheet.name] ?? 0
@@ -111,16 +122,19 @@ export function Spreadsheet({ sheets, onCellChange, readOnly, isEditable, colFor
 
   const canEdit = (col: number, row: number) => {
     if (readOnly) return false
+    if (isCustomSheet) return true // added pages are entirely free-form
     if (isExtra(col, row)) return true // appended scratch cells are freely editable
     const addr = makeAddr(col, row)
     return isEditable ? isEditable(sheet.name, addr) : true
   }
 
-  const rawOf = (col: number, row: number) =>
-    isExtra(col, row) ? (extraCells[keyOf(col, row)] ?? '') : (sheet.cells[makeAddr(col, row)] ?? '')
+  const rawOf = (col: number, row: number) => {
+    if (isCustomSheet) return sheet.cells[makeAddr(col, row)] ?? ''
+    return isExtra(col, row) ? (extraCells[keyOf(col, row)] ?? '') : (sheet.cells[makeAddr(col, row)] ?? '')
+  }
 
   const displayOf = (col: number, row: number) => {
-    if (isExtra(col, row)) return extraCells[keyOf(col, row)] ?? ''
+    if (!isCustomSheet && isExtra(col, row)) return extraCells[keyOf(col, row)] ?? ''
     const v = engine.value(sheet.name, makeAddr(col, row))
     if (typeof v === 'number') return v === 0 && rawOf(col, row) === '' ? '' : fmt(v, colFormat?.(sheet.name, col) ?? 'number')
     return String(v)
@@ -135,8 +149,10 @@ export function Spreadsheet({ sheets, onCellChange, readOnly, isEditable, colFor
   }
 
   const writeCell = (col: number, row: number, raw: string) => {
-    if (isExtra(col, row)) setExtraCells((m) => ({ ...m, [keyOf(col, row)]: raw }))
-    else onCellChange(sheet.name, makeAddr(col, row), raw)
+    const addr = makeAddr(col, row)
+    if (isCustomSheet) setExtraSheets((xs) => xs.map((s) => s.name === sheet.name ? { ...s, cells: { ...s.cells, [addr]: raw } } : s))
+    else if (isExtra(col, row)) setExtraCells((m) => ({ ...m, [keyOf(col, row)]: raw }))
+    else onCellChange(sheet.name, addr, raw)
   }
 
   const commit = (move?: 'down' | 'right') => {
@@ -169,6 +185,24 @@ export function Spreadsheet({ sheets, onCellChange, readOnly, isEditable, colFor
   const removeRow = () => bump(setExtraRows, -1)
   const addCol = () => bump(setExtraCols, +1)
   const removeCol = () => bump(setExtraCols, -1)
+
+  // ---- Pages (tabs): add a new free-form page, rename any page -------------
+  const addSheet = () => {
+    const taken = new Set(allSheets.map((s) => s.name))
+    let n = extraSheets.length + 1
+    let name = `Page ${n}`
+    while (taken.has(name)) { n++; name = `Page ${n}` }
+    setExtraSheets((xs) => [...xs, { name, rows: 20, cols: 8, cells: {} }])
+    setActiveSheet(name); setSel({ col: 1, row: 1 }); setEditing(false)
+  }
+  const startRename = (name: string) => { setRenaming(name); setRenameText(labelOf(name)) }
+  const commitRename = () => {
+    if (renaming) {
+      const label = renameText.trim()
+      setLabels((m) => { const n = { ...m }; if (!label || label === renaming) delete n[renaming]; else n[renaming] = label; return n })
+    }
+    setRenaming(null)
+  }
 
   const curKey = keyOf(sel.col, sel.row)
   const curFmt = fmtMap[curKey] ?? {}
@@ -229,23 +263,41 @@ export function Spreadsheet({ sheets, onCellChange, readOnly, isEditable, colFor
         />
       </div>
 
-      {/* Sheet tabs */}
-      {sheets.length > 1 && (
-        <div style={{ display: 'flex', gap: 2, marginBottom: 6 }}>
-          {sheets.map((s) => (
-            <button key={s.name} type="button" onClick={() => { setActiveSheet(s.name); setSel({ col: 1, row: 1 }); setEditing(false) }}
+      {/* Sheet tabs — click to switch, double-click to rename, + to add a page */}
+      <div style={{ display: 'flex', gap: 2, marginBottom: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+        {allSheets.map((s) => renaming === s.name ? (
+          <input key={s.name} autoFocus value={renameText}
+            onChange={(e) => setRenameText(e.target.value)}
+            onBlur={commitRename}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commitRename() } else if (e.key === 'Escape') setRenaming(null) }}
+            style={{ padding: '4px 8px', fontSize: 12, border: '1px solid #1a4e8a', borderRadius: '6px 6px 0 0', width: 120, outline: 'none' }} />
+        ) : (
+          <button key={s.name} type="button"
+            onClick={() => { setActiveSheet(s.name); setSel({ col: 1, row: 1 }); setEditing(false) }}
+            onDoubleClick={() => { if (!readOnly) startRename(s.name) }}
+            title={readOnly ? undefined : 'Double-click to rename'}
+            style={{
+              padding: '4px 12px', fontSize: 12, border: '1px solid #e2e2e2', borderBottom: 'none',
+              borderRadius: '6px 6px 0 0', cursor: 'pointer',
+              background: s.name === activeSheet ? '#fff' : '#f2f3f5',
+              fontWeight: s.name === activeSheet ? 600 : 500,
+              color: s.name === activeSheet ? '#1a4e8a' : '#555',
+            }}>
+            {labelOf(s.name)}
+          </button>
+        ))}
+        {!readOnly && (
+          <Tooltip title="Add page">
+            <button type="button" onClick={addSheet} aria-label="Add page"
               style={{
-                padding: '4px 12px', fontSize: 12, border: '1px solid #e2e2e2', borderBottom: 'none',
-                borderRadius: '6px 6px 0 0', cursor: 'pointer',
-                background: s.name === activeSheet ? '#fff' : '#f2f3f5',
-                fontWeight: s.name === activeSheet ? 600 : 500,
-                color: s.name === activeSheet ? '#1a4e8a' : '#555',
+                padding: '4px 11px', fontSize: 15, lineHeight: 1, border: '1px dashed #cfd4da', borderBottom: 'none',
+                borderRadius: '6px 6px 0 0', cursor: 'pointer', background: '#fafbfc', color: '#1a4e8a',
               }}>
-              {s.name}
+              +
             </button>
-          ))}
-        </div>
-      )}
+          </Tooltip>
+        )}
+      </div>
 
       {/* Grid */}
       <div tabIndex={0} onKeyDown={onGridKey}
