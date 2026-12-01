@@ -7,13 +7,15 @@
 // reason). Older drafts created before version tracking fall back to a single
 // synthesised row from the current draft.
 // ===========================================================================
-import { Empty, List, Tag, Timeline, Typography } from 'antd'
+import { useState } from 'react'
+import { Button, Descriptions, Empty, Modal, Space, Table, Tag, Timeline, Typography } from 'antd'
+import { EyeOutlined } from '@ant-design/icons'
 import { FormSection } from '../../components/ui/FormSection'
 import { formatDateTime } from '../../lib/format'
 import { ensureActuarial } from '../../domain/actuarial'
-import { appendVersion, ensurePricing } from '../../domain/actuarialPricing'
+import { appendVersion, ensurePricing, type DraftRateSheetRow, type RateSheetVersion } from '../../domain/actuarialPricing'
 import type { Case } from '../../domain/types'
-import { peso } from './areas/pricing/pricingShared'
+import { peso, peso2 } from './areas/pricing/pricingShared'
 
 const { Text } = Typography
 
@@ -32,6 +34,8 @@ export function RateSheetVersions({ c }: { c: Case }) {
   const pricing = ensurePricing(c)
   const draft = pricing.draft
   const approvals = a.approvals ?? []
+  // The version row the reviewer is currently viewing (opens the sheet pop-up).
+  const [viewRev, setViewRev] = useState<number | null>(null)
 
   if (!draft) {
     return (
@@ -49,37 +53,49 @@ export function RateSheetVersions({ c }: { c: Case }) {
     .sort((x, y) => y.revision - x.revision) // newest first
   const latestRev = versions[0]?.revision
   const tag = statusTag(a.status)
+  const viewed = versions.find((v) => v.revision === viewRev)
+
+  // Full line detail is retained only for the current revision (the live draft);
+  // superseded rows show their summary snapshot.
+  const planCols = [
+    { title: 'Type', dataIndex: 'type', width: 100 },
+    { title: 'Plan', render: (_: unknown, r: DraftRateSheetRow) => (r.type === 'Principal' ? `${r.plan} · ${r.ageCat}` : r.plan) },
+    { title: 'Heads', dataIndex: 'count', align: 'right' as const, width: 90 },
+    { title: 'Annual before VAT', align: 'right' as const, render: (_: unknown, r: DraftRateSheetRow) => peso2(r.annualBeforeVat) },
+    { title: 'Annual incl VAT', align: 'right' as const, render: (_: unknown, r: DraftRateSheetRow) => peso2(r.annualInclVat) },
+  ]
+
+  // Short label for a row's state — the current one carries its lifecycle state,
+  // older ones are marked created / revised.
+  function rowTag(v: RateSheetVersion, isLatest: boolean) {
+    if (isLatest) return <Tag color={tag.color}>{tag.label}</Tag>
+    return <Tag>{v.event === 'created' ? 'Created' : 'Revised'}</Tag>
+  }
 
   return (
     <FormSection wide title="Rate sheet & versions"
       description="Every version of the rate sheet for this request, newest first. The current version carries its approval state.">
-      <List
-        size="small"
-        dataSource={versions}
-        renderItem={(v) => {
+      <Space orientation="vertical" size="small" style={{ display: 'flex' }}>
+        {versions.map((v) => {
           const isLatest = v.revision === latestRev
           return (
-            <List.Item>
-              <List.Item.Meta
-                title={
-                  <span>
-                    {v.rsId} · rev {v.revision}
-                    {isLatest
-                      ? <Tag color={tag.color} style={{ marginLeft: 8 }}>{tag.label}</Tag>
-                      : <Tag style={{ marginLeft: 8 }}>{v.event === 'created' ? 'Created' : 'Revised'}</Tag>}
-                    {isLatest && <Tag color="blue" style={{ marginLeft: 4 }}>Current</Tag>}
-                  </span>
-                }
-                description={
-                  <Text type="secondary" style={{ fontSize: 12 }}>
-                    {v.preparedBy || a.assignedAnalystName || '—'} · Actuarial Analyst · {v.headcount.toLocaleString()} heads · {peso(v.total)} (before VAT) · {formatDateTime(v.at)}
-                  </Text>
-                }
-              />
-            </List.Item>
+            <div key={`${v.rsId}-${v.revision}`} className="app-decision-row"
+              style={{ border: '1px solid #f0f0f0', borderRadius: 8, padding: '8px 12px' }}>
+              <Space wrap>
+                <strong>Rate sheet v{v.revision}</strong>
+                {rowTag(v, isLatest)}
+                {isLatest && <Tag color="blue">Current</Tag>}
+                <Text type="secondary" style={{ fontSize: 12 }}>
+                  issued {formatDateTime(v.at)} by {v.preparedBy || a.assignedAnalystName || 'Actuarial'}
+                </Text>
+              </Space>
+              <Space>
+                <Button size="small" icon={<EyeOutlined />} onClick={() => setViewRev(v.revision)}>View</Button>
+              </Space>
+            </div>
           )
-        }}
-      />
+        })}
+      </Space>
 
       <Text strong style={{ display: 'block', marginTop: 20 }}>Decision history</Text>
       {approvals.length === 0 ? (
@@ -98,6 +114,45 @@ export function RateSheetVersions({ c }: { c: Case }) {
             ),
           }))} />
       )}
+
+      {/* Rate-sheet viewer — full line detail for the current revision; a summary
+          snapshot for superseded ones (only the current draft keeps its rows). */}
+      <Modal
+        open={viewRev !== null}
+        width={viewed && viewed.revision === latestRev ? 1100 : 560}
+        title={viewed ? `Rate sheet v${viewed.revision} · ${viewed.revision === latestRev ? tag.label : viewed.event === 'created' ? 'Created' : 'Revised'} · issued ${formatDateTime(viewed.at)} by ${viewed.preparedBy || a.assignedAnalystName || 'Actuarial'}` : 'Rate sheet'}
+        onCancel={() => setViewRev(null)}
+        footer={[<Button key="close" onClick={() => setViewRev(null)}>Close</Button>]}
+      >
+        {viewed && (
+          <>
+            <Descriptions size="small" column={1} bordered
+              items={[
+                { key: 'rs', label: 'Rate sheet', children: `${viewed.rsId} · rev ${viewed.revision}` },
+                { key: 'prep', label: 'Prepared by', children: `${viewed.preparedBy || a.assignedAnalystName || '—'} · Actuarial Analyst` },
+                { key: 'heads', label: 'Group headcount', children: viewed.headcount.toLocaleString() },
+                { key: 'total', label: 'Annual contract value (before VAT)', children: peso(viewed.total) },
+                { key: 'at', label: 'Issued', children: formatDateTime(viewed.at) },
+              ]} />
+            {viewed.revision === latestRev ? (
+              <Table<DraftRateSheetRow> rowKey={(r) => `${r.type}-${r.plan}-${r.ageCat}`} size="small" pagination={false}
+                style={{ marginTop: 16 }} dataSource={draft.rows} columns={planCols}
+                summary={() => (
+                  <Table.Summary.Row>
+                    <Table.Summary.Cell index={0} colSpan={2}><Text strong>Group total (before VAT)</Text></Table.Summary.Cell>
+                    <Table.Summary.Cell index={2} align="right"><Text strong>{draft.headcount}</Text></Table.Summary.Cell>
+                    <Table.Summary.Cell index={3} align="right"><Text strong>{peso(draft.total)}</Text></Table.Summary.Cell>
+                    <Table.Summary.Cell index={4} />
+                  </Table.Summary.Row>
+                )} />
+            ) : (
+              <Text type="secondary" style={{ display: 'block', marginTop: 16, fontSize: 13 }}>
+                Line-by-line detail is kept only for the current revision. This superseded version shows its recorded summary.
+              </Text>
+            )}
+          </>
+        )}
+      </Modal>
     </FormSection>
   )
 }
