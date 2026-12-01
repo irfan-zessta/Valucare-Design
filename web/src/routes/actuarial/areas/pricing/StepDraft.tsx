@@ -10,7 +10,6 @@ import { Alert, Button, Input, Modal, Result, Space, Table, Tag, Typography } fr
 import { FileAddOutlined } from '@ant-design/icons'
 import { FormSection } from '../../../../components/ui/FormSection'
 import { pricingSignature, type DraftRateSheet, type DraftRateSheetRow } from '../../../../domain/actuarialPricing'
-import { formatDateTime } from '../../../../lib/format'
 import { peso, peso2, type PricingStepProps } from './pricingShared'
 
 const { Text, Paragraph, Title } = Typography
@@ -30,7 +29,7 @@ interface Props extends PricingStepProps {
 }
 
 export function StepDraft(props: Props) {
-  const { c, pricing, result, readOnly, preparedBy, onCreate, onUpdateFromPricing, wording, setWording, preview, setPreview } = props
+  const { pricing, result, readOnly, preparedBy, onCreate, onUpdateFromPricing, wording, setWording, preview, setPreview } = props
   const draft = pricing.draft
 
   // ---- Before a draft exists ----------------------------------------------
@@ -74,8 +73,6 @@ export function StepDraft(props: Props) {
   return (
     <FormSection wide title="Draft rate sheet"
       description="This is the saved draft rate sheet. Edit the wording, preview it, save your changes, and submit it for review when ready.">
-      <Tag color="gold" style={{ marginBottom: 12 }}>DRAFT — illustrative, not an approved rate sheet</Tag>
-
       {stale && (
         <Alert type="warning" showIcon style={{ marginBottom: 16 }}
           message="Pricing changed since this draft was prepared"
@@ -88,21 +85,10 @@ export function StepDraft(props: Props) {
       )}
 
       {/* Document header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, paddingBottom: 12, borderBottom: '1px solid #f0f0f0', marginBottom: 16 }}>
-        <div>
-          <Title level={5} style={{ margin: 0 }}>Rate sheet · {draft.rsId}</Title>
-          <Text type="secondary">Revision {draft.revision}</Text>
-        </div>
-        <div style={{ textAlign: 'right' }}>
-          <div>{c.company.name}</div>
-          <Text type="secondary" style={{ fontSize: 12 }}>
-            Request {c.quotation.requestRef ?? c.id} · Prepared {formatDateTime(draft.createdAt)} by {draft.preparedBy || preparedBy}
-          </Text>
-        </div>
+      <div style={{ paddingBottom: 12, borderBottom: '1px solid #f0f0f0', marginBottom: 16 }}>
+        <Title level={5} style={{ margin: 0 }}>Rate sheet · {draft.rsId}</Title>
+        <Text type="secondary">Revision {draft.revision}</Text>
       </div>
-      <Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 16 }}>
-        Prepared from pricing version {draft.signature.slice(0, 10)}… — {stale ? 'superseded by newer pricing' : 'matches current pricing'}
-      </Text>
 
       {/* Editable wording */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 16, marginBottom: 20 }}>

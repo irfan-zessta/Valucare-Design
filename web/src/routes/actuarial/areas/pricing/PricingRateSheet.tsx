@@ -9,7 +9,7 @@
 // Submitting the draft advances the request to Review & Approval.
 // ===========================================================================
 import { useEffect, useState } from 'react'
-import { App, Alert, Button, Typography } from 'antd'
+import { App, Alert, Button } from 'antd'
 import { CheckCircleOutlined, EyeOutlined, FileAddOutlined, SaveOutlined, SendOutlined, TableOutlined, UnorderedListOutlined } from '@ant-design/icons'
 import { FormSection } from '../../../../components/ui/FormSection'
 import { withEvent } from '../../../../domain/caseHistory'
@@ -29,7 +29,6 @@ import { StepCalculate } from './StepCalculate'
 import { StepReview } from './StepReview'
 import { StepDraft } from './StepDraft'
 
-const { Text } = Typography
 const now = () => new Date().toISOString()
 
 export function PricingRateSheet({ c, patch, goArea, role, user }: ActuarialRequestProps) {
@@ -162,13 +161,6 @@ export function PricingRateSheet({ c, patch, goArea, role, user }: ActuarialRequ
         </>
       ) : (
         <>
-          {/* Step heading */}
-          <div style={{ marginBottom: 4 }}>
-            <Text type="secondary" style={{ fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.5 }}>
-              Step {stepIdx + 1} of {PRICING_STEPS.length}
-            </Text>
-          </div>
-
           {/* Active step */}
           {step === 'source' && <StepSourceData {...stepProps} />}
           {step === 'assumptions' && <StepAssumptions {...stepProps} />}
