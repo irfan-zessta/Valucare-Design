@@ -45,13 +45,11 @@ type Tok =
   | { t: 'fn'; v: string }
   | { t: 'lp' } | { t: 'rp' } | { t: 'comma' } | { t: 'colon' }
 
-export function tokenize(src: string): Tok[] {
+function tokenize(src: string): Tok[] {
   const toks: Tok[] = []
   let i = 0
   const s = src
-  // Supports $-absolute refs ($A$12) and quoted / unquoted sheet names.
-  const refRe = /^(?:'([^']+)'|([A-Za-z_][A-Za-z0-9_ ]*))!(\$?[A-Za-z]+\$?\d+)|^(\$?[A-Za-z]+\$?\d+)/
-  const noDollar = (a: string) => a.replace(/\$/g, '')
+  const refRe = /^(?:'([^']+)'|([A-Za-z_][A-Za-z0-9_ ]*))!?([A-Za-z]+\d+)|^([A-Za-z]+\d+)/
   while (i < s.length) {
     const ch = s[i]
     if (ch === ' ') { i++; continue }
@@ -65,20 +63,21 @@ export function tokenize(src: string): Tok[] {
       toks.push({ t: 'num', v: Number(m[0]) }); i += m[0].length; continue
     }
     // Function name followed by "(" ; or a cell/sheet reference.
-    if (/[A-Za-z_'$]/.test(ch)) {
+    if (/[A-Za-z_']/.test(ch)) {
       // Try a reference (possibly Sheet!A1 or 'Sheet Name'!A1) first.
       const rest = s.slice(i)
       const rm = refRe.exec(rest)
       if (rm && rm.index === 0) {
-        if (rm[4]) { toks.push({ t: 'ref', addr: noDollar(rm[4]) }); i += rm[4].length; continue }
+        if (rm[4]) { toks.push({ t: 'ref', addr: rm[4] }); i += rm[4].length; continue }
         const sheet = rm[1] ?? rm[2]
-        const addr = noDollar(rm[3])
-        toks.push({ t: 'ref', sheet: sheet?.trim(), addr }); i += rm[0].length; continue
+        const addr = rm[3]
+        // Ensure there was a "!" between sheet and addr.
+        const consumed = rm[0]
+        if (consumed.includes('!')) { toks.push({ t: 'ref', sheet: sheet?.trim(), addr }); i += consumed.length; continue }
       }
       // Otherwise a function name.
-      const fm = /^[A-Za-z_][A-Za-z0-9_]*/.exec(rest)
-      if (fm) { toks.push({ t: 'fn', v: fm[0].toUpperCase() }); i += fm[0].length; continue }
-      i++; continue // lone '$' or stray symbol
+      const fm = /^[A-Za-z_][A-Za-z0-9_]*/.exec(rest)!
+      toks.push({ t: 'fn', v: fm[0].toUpperCase() }); i += fm[0].length; continue
     }
     if (ch === '(') { toks.push({ t: 'lp' }); i++; continue }
     if (ch === ')') { toks.push({ t: 'rp' }); i++; continue }
@@ -93,7 +92,6 @@ export function tokenize(src: string): Tok[] {
 }
 
 // --- Parser (recursive descent) → AST ---------------------------------------
-export type FormulaNode = Node
 type Node =
   | { k: 'num'; v: number }
   | { k: 'str'; v: string }
@@ -103,7 +101,7 @@ type Node =
   | { k: 'un'; op: string; e: Node }
   | { k: 'fn'; name: string; args: Node[] }
 
-export function parse(toks: Tok[]): Node {
+function parse(toks: Tok[]): Node {
   let p = 0
   const peek = () => toks[p]
   const next = () => toks[p++]
@@ -157,10 +155,9 @@ export function parse(toks: Tok[]): Node {
     if (tk.t === 'fn') {
       if (peek()?.t === 'lp') {
         next(); const args: Node[] = []
-        // Drop empty argument slots (e.g. the omitted 4th VLOOKUP arg in "…,5,)").
         if (peek()?.t !== 'rp') {
-          if (peek()?.t !== 'comma') args.push(parseExpr())
-          while (peek()?.t === 'comma') { next(); if (peek()?.t !== 'comma' && peek()?.t !== 'rp') args.push(parseExpr()) }
+          args.push(parseExpr())
+          while (peek()?.t === 'comma') { next(); args.push(parseExpr()) }
         }
         if (peek()?.t === 'rp') next()
         return { k: 'fn', name: tk.v, args }

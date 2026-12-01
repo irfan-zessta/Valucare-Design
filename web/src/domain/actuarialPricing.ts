@@ -72,26 +72,6 @@ export function defaultAssumptions(): PricingAssumption[] {
 }
 
 // --- Experience + working state --------------------------------------------
-/** A controlled manual override of a workbook cell (audit trail kept). */
-export interface WorkbookOverride {
-  value: string // the raw value the analyst entered
-  reason: string
-  user: string
-  at: string // ISO timestamp
-  original: string // the original formula ("=…") or cached value it replaced
-  isInput?: boolean // true when it's an inline edit of an editable input cell (not a calc override)
-}
-
-/** Analyst-side state for the embedded WeSupport workbook (the source sheets
- *  themselves are never mutated; edits live here as overrides). */
-export interface WesupportWorkbookState {
-  version: 'initial' | 'r1'
-  side: 'P' | 'D'
-  overrides: Record<string, WorkbookOverride> // key "SheetName!ADDR"
-  savedAt?: string
-  clientAccepted?: boolean // never auto-set; an explicit action only
-}
-
 export interface ActuarialPricing {
   step: PricingStepId
   assumptions: PricingAssumption[]
@@ -104,15 +84,6 @@ export interface ActuarialPricing {
   utilOverride?: number | null
   utilOverrideReason?: string
   draft?: DraftRateSheet | null
-  // Embedded WeSupport workbook working state.
-  workbook?: WesupportWorkbookState | null
-}
-
-export function defaultWorkbookState(): WesupportWorkbookState {
-  return { version: 'r1', side: 'P', overrides: {}, clientAccepted: false }
-}
-export function ensureWorkbookState(p: ActuarialPricing): WesupportWorkbookState {
-  return p.workbook ?? defaultWorkbookState()
 }
 
 export function defaultPricing(totalMembers = 0): ActuarialPricing {

@@ -22,7 +22,7 @@ import {
 import { ACTUARIAL_AREA_LABELS } from '../../../../domain/types'
 import type { ActuarialRequestProps } from '../../shared'
 import type { PricingStepProps } from './pricingShared'
-import { WesupportWorkbook } from './wesupport/WesupportWorkbook'
+import { PricingWorkbookGrid } from './PricingWorkbookGrid'
 import { StepSourceData } from './StepSourceData'
 import { StepAssumptions } from './StepAssumptions'
 import { StepCalculate } from './StepCalculate'
@@ -137,7 +137,7 @@ export function PricingRateSheet({ c, patch, goArea, role, user }: ActuarialRequ
     <>
       {fullWorkbook ? (
         <>
-          <WesupportWorkbook c={c} readOnly={readOnly} role={role} user={user} status={a.status} setPricing={setPricing} />
+          <PricingWorkbookGrid {...stepProps} />
           <div className="app-form-floatbar">
             <Button icon={<UnorderedListOutlined />} onClick={() => setFullWorkbook(false)}>
               Back to guided view
