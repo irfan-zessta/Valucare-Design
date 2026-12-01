@@ -10,7 +10,7 @@
 // ===========================================================================
 import { useState } from 'react'
 import { App, Alert, Button, Tag, Typography } from 'antd'
-import { CheckCircleOutlined, TableOutlined, UnorderedListOutlined } from '@ant-design/icons'
+import { CheckCircleOutlined, FileAddOutlined, SendOutlined, TableOutlined, UnorderedListOutlined } from '@ant-design/icons'
 import { FormSection } from '../../../../components/ui/FormSection'
 import { withEvent } from '../../../../domain/caseHistory'
 import { canActuarial } from '../../../../domain/access'
@@ -151,9 +151,22 @@ export function PricingRateSheet({ c, patch, goArea, role, user }: ActuarialRequ
           <div className="app-form-floatbar">
             <IllustrativeNote />
             <div className="app-form-floatbar__actions">
-              <Button type="primary" icon={<UnorderedListOutlined />} onClick={() => setFullWorkbook(false)}>
+              <Button icon={<UnorderedListOutlined />} onClick={() => setFullWorkbook(false)}>
                 Back to guided view
               </Button>
+              {!readOnly && (
+                pricing.draft ? (
+                  <Button type="primary" icon={<SendOutlined />} disabled={result.errors > 0}
+                    onClick={() => onSubmit(pricing.draft!.wording)}>
+                    Submit for approval ›
+                  </Button>
+                ) : (
+                  <Button type="primary" icon={<FileAddOutlined />} disabled={result.errors > 0}
+                    onClick={onCreate}>
+                    Add rate sheet
+                  </Button>
+                )
+              )}
             </div>
           </div>
         </>
