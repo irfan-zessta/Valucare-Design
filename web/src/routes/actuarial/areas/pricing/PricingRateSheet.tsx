@@ -21,9 +21,7 @@ import {
 } from '../../../../domain/actuarialPricing'
 import { ACTUARIAL_AREA_LABELS } from '../../../../domain/types'
 import type { ActuarialRequestProps } from '../../shared'
-import {
-  IllustrativeNote, type PricingStepProps,
-} from './pricingShared'
+import type { PricingStepProps } from './pricingShared'
 import { PricingWorkbookGrid } from './PricingWorkbookGrid'
 import { StepSourceData } from './StepSourceData'
 import { StepAssumptions } from './StepAssumptions'
@@ -142,7 +140,6 @@ export function PricingRateSheet({ c, patch, goArea, role, user }: ActuarialRequ
         <>
           <PricingWorkbookGrid {...stepProps} />
           <div className="app-form-floatbar">
-            <IllustrativeNote />
             <div className="app-form-floatbar__actions">
               <Button icon={<UnorderedListOutlined />} onClick={() => setFullWorkbook(false)}>
                 Back to guided view
@@ -191,7 +188,6 @@ export function PricingRateSheet({ c, patch, goArea, role, user }: ActuarialRequ
           {/* Footer */}
           <div className="app-form-floatbar">
             <Button icon={<TableOutlined />} onClick={() => setFullWorkbook(true)}>Open full workbook</Button>
-            <IllustrativeNote />
             <div className="app-form-floatbar__actions">
               {stepIdx > 0 && (
                 <Button onClick={() => goStep(PRICING_STEPS[stepIdx - 1].id)}>‹ Back</Button>
