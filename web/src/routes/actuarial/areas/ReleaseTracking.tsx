@@ -13,7 +13,7 @@
 // notified (see domain/notifications.ts) and can revise & re-release from here.
 // ===========================================================================
 import { useState } from 'react'
-import { Alert, Button, Descriptions, Modal, Result, Typography } from 'antd'
+import { Button, Descriptions, Modal, Result, Typography } from 'antd'
 import { CheckCircleFilled, CheckCircleOutlined, RocketOutlined, SendOutlined } from '@ant-design/icons'
 import { FormSection } from '../../../components/ui/FormSection'
 import { withEvent } from '../../../domain/caseHistory'
@@ -171,19 +171,6 @@ export function ReleaseTracking({ c, patch, goArea, role, user }: ActuarialReque
             { key: 'heads', label: 'Group headcount', children: draft ? draft.headcount.toLocaleString() : '—' },
             { key: 'total', label: 'Annual contract value (before VAT)', children: draft ? peso(draft.total) : '—', span: 2 },
           ]} />
-
-        {/* ---- Approved, not yet released ------------------------------------ */}
-        {approved && (
-          canRelease ? (
-            <Alert type="info" showIcon
-              message="Approved — ready to release"
-              description="Send the approved rate sheet to Sales. It appears in their Clarifications & rate sheets tab as a received version." />
-          ) : (
-            <Alert type="info" showIcon
-              message="Awaiting release"
-              description="This rate sheet is approved. The Actuarial Supervisor or the assigned analyst releases it to Sales." />
-          )
-        )}
 
         {/* Released status + Sales tracking are recorded in the Decision history
             timeline on the Rate sheet & versions card below, not duplicated here. */}
