@@ -28,7 +28,7 @@ import { peso } from './pricing/pricingShared'
 const now = () => new Date().toISOString()
 
 export function ReleaseTracking({ c, patch, goArea, role, user }: ActuarialRequestProps) {
-  const { message } = App.useApp()
+  const { modal } = App.useApp()
   const a = ensureActuarial(c)
   const pricing = ensurePricing(c)
   const draft = pricing.draft
@@ -105,7 +105,11 @@ export function ReleaseTracking({ c, patch, goArea, role, user }: ActuarialReque
         { action: `Released rate sheet v${version} to Sales`, area: ACTUARIAL_AREA_LABELS.release },
       )
     })
-    message.success('Rate sheet released to Sales.')
+    modal.success({
+      title: 'Successfully sent to Sales',
+      content: 'The rate sheet has been released to Sales. It now appears in their rate sheets for review.',
+      okText: 'Done',
+    })
   }
 
   // ---- Re-release after a Sales return ------------------------------------
@@ -151,7 +155,11 @@ export function ReleaseTracking({ c, patch, goArea, role, user }: ActuarialReque
         { action: `Re-released revised rate sheet v${version} to Sales`, area: ACTUARIAL_AREA_LABELS.release },
       )
     })
-    message.success('Revised rate sheet released to Sales.')
+    modal.success({
+      title: 'Successfully sent to Sales',
+      content: 'The revised rate sheet has been released to Sales. It now appears in their rate sheets for review.',
+      okText: 'Done',
+    })
   }
 
   return (
