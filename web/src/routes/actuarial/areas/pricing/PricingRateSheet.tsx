@@ -9,7 +9,7 @@
 // Submitting the draft advances the request to Review & Approval.
 // ===========================================================================
 import { useEffect, useState } from 'react'
-import { App, Alert, Button, Tag, Typography } from 'antd'
+import { App, Alert, Button, Typography } from 'antd'
 import { CheckCircleOutlined, EyeOutlined, FileAddOutlined, SaveOutlined, SendOutlined, TableOutlined, UnorderedListOutlined } from '@ant-design/icons'
 import { FormSection } from '../../../../components/ui/FormSection'
 import { withEvent } from '../../../../domain/caseHistory'
@@ -22,7 +22,7 @@ import {
 import { ACTUARIAL_AREA_LABELS } from '../../../../domain/types'
 import type { ActuarialRequestProps } from '../../shared'
 import {
-  IllustrativeNote, PricingSubStepper, type PricingStepProps,
+  IllustrativeNote, type PricingStepProps,
 } from './pricingShared'
 import { PricingWorkbookGrid } from './PricingWorkbookGrid'
 import { StepSourceData } from './StepSourceData'
@@ -138,21 +138,13 @@ export function PricingRateSheet({ c, patch, goArea, role, user }: ActuarialRequ
 
   return (
     <>
-      {/* Header strip + view toggle */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 16 }}>
-        <Text type="secondary">
-          Pricing approach: <Text strong>Credibility blend</Text> · client weight {(result.wClient * 100).toFixed(0)}%, reference auto
-        </Text>
-        <Tag color={result.weightsValid ? 'green' : 'red'}>{result.weightsValid ? 'Weights 100%' : 'Check weights'}</Tag>
-        {pricing.draft && <Tag color="gold">Draft rev {pricing.draft.revision}</Tag>}
-        {protectedStatus && <Tag color="blue">Protected — submitted for review</Tag>}
-        <span style={{ marginLeft: 'auto' }}>
-          {fullWorkbook ? (
-            <Button icon={<UnorderedListOutlined />} onClick={() => setFullWorkbook(false)}>Back to guided view</Button>
-          ) : (
-            <Button icon={<TableOutlined />} onClick={() => setFullWorkbook(true)}>Open full workbook</Button>
-          )}
-        </span>
+      {/* View toggle */}
+      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 16 }}>
+        {fullWorkbook ? (
+          <Button icon={<UnorderedListOutlined />} onClick={() => setFullWorkbook(false)}>Back to guided view</Button>
+        ) : (
+          <Button icon={<TableOutlined />} onClick={() => setFullWorkbook(true)}>Open full workbook</Button>
+        )}
       </div>
 
       {fullWorkbook ? (
@@ -182,9 +174,6 @@ export function PricingRateSheet({ c, patch, goArea, role, user }: ActuarialRequ
         </>
       ) : (
         <>
-          {/* Sub-stepper */}
-          <PricingSubStepper current={step} furthest="draft" onSelect={goStep} />
-
           {/* Step heading */}
           <div style={{ marginBottom: 4 }}>
             <Text type="secondary" style={{ fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.5 }}>
