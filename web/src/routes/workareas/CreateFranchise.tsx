@@ -303,8 +303,12 @@ export function CreateFranchise({ c }: { c: Case }) {
     need('vatStatus', 'Choose the VAT status.')
     need('currentCoverage', 'Choose the current coverage.')
     need('businessSource', 'Choose the business source.')
-    need('businessSourceName', isIntermediary ? 'Enter the agent/broker name for this intermediary case.' : 'Enter the name of the source.')
-    need('commissionType', 'Choose the commission type.')
+    // Source name + commission only apply to intermediary (Agent / Broker) cases;
+    // a Direct account has neither, so they aren't required there.
+    if (isIntermediary) {
+      need('businessSourceName', 'Enter the agent/broker name for this intermediary case.')
+      need('commissionType', 'Choose the commission type.')
+    }
     if (hasAffiliates && affiliates.length > 0 && affiliates.some((a) => !a.name.trim())) {
       e.affiliates = 'Each affiliate needs a name (or remove the empty row).'
     }
@@ -528,9 +532,13 @@ export function CreateFranchise({ c }: { c: Case }) {
     (['accountType', 'name', 'natureOfBusiness', 'companyAddress', 'companyProvince', 'companyCity', 'email', 'contactPerson', 'contactNumber'] as (keyof FormState)[]).every(filled) &&
     isEmail(f.email) &&
     (f.sameAsCompany || (filled('billingAddress') && filled('billingProvince') && filled('billingCity')))
+  // Business-source name + commission only apply to intermediary sources
+  // (Agent / Broker); a Direct account has neither, so they aren't required there.
+  const isIntermediarySource = f.businessSource === 'Agent' || f.businessSource === 'Broker'
   const otherComplete =
     f.employeeCount > 0 &&
-    (['vatStatus', 'currentCoverage', 'businessSource', 'businessSourceName', 'commissionType'] as (keyof FormState)[]).every(filled)
+    (['vatStatus', 'currentCoverage', 'businessSource'] as (keyof FormState)[]).every(filled) &&
+    (!isIntermediarySource || (filled('businessSourceName') && filled('commissionType')))
   const docsComplete = Object.keys(docs).length > 0
   const canSubmit = accountComplete && otherComplete && docsComplete
   const submitBlockers = [
@@ -717,10 +725,10 @@ export function CreateFranchise({ c }: { c: Case }) {
           </div>
         ) : (
           <div style={two}>
-            <Form.Item label={reqLabel('Name of the Source')} validateStatus={statusOf('businessSourceName')} help={helpOf('businessSourceName')}>
+            <Form.Item label="Name of the Source" validateStatus={statusOf('businessSourceName')} help={helpOf('businessSourceName')}>
               <Input id="businessSourceName" value={f.businessSourceName} onChange={(e) => set('businessSourceName', e.target.value)} />
             </Form.Item>
-            <Form.Item label={reqLabel('Commission Type')} validateStatus={statusOf('commissionType')} help={helpOf('commissionType')}>
+            <Form.Item label="Commission Type" validateStatus={statusOf('commissionType')} help={helpOf('commissionType')}>
               <Select id="commissionType" value={f.commissionType || undefined} options={opts(COMMISSION)} onChange={(v) => set('commissionType', v)} />
             </Form.Item>
           </div>
