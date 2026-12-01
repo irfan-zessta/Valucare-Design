@@ -139,10 +139,10 @@ export function PricingRateSheet({ c, patch, goArea, role, user }: ActuarialRequ
         <>
           <PricingWorkbookGrid {...stepProps} />
           <div className="app-form-floatbar">
+            <Button icon={<UnorderedListOutlined />} onClick={() => setFullWorkbook(false)}>
+              Back to guided view
+            </Button>
             <div className="app-form-floatbar__actions">
-              <Button icon={<UnorderedListOutlined />} onClick={() => setFullWorkbook(false)}>
-                Back to guided view
-              </Button>
               {!readOnly && (
                 pricing.draft ? (
                   <Button type="primary" icon={<SendOutlined />} disabled={result.errors > 0}
