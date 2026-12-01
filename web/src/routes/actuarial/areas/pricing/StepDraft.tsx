@@ -6,10 +6,12 @@
 // Benefits, stale-detection against the live pricing, and Save / Preview /
 // Submit for review.
 // ===========================================================================
+import dayjs from 'dayjs'
 import { Alert, Button, Input, Modal, Result, Space, Table, Tag, Typography } from 'antd'
 import { FileAddOutlined } from '@ant-design/icons'
 import { FormSection } from '../../../../components/ui/FormSection'
 import { pricingSignature, type DraftRateSheet, type DraftRateSheetRow } from '../../../../domain/actuarialPricing'
+import { ProposalRateSchedule, sampleRateSchedule } from '../../../workareas/ProposalRateSchedule'
 import { peso, peso2, type PricingStepProps } from './pricingShared'
 
 const { Text, Paragraph, Title } = Typography
@@ -157,27 +159,11 @@ export function StepDraft(props: Props) {
         <Alert style={{ marginTop: 20 }} type="info" showIcon message="This version is protected — it has been submitted or beyond." />
       )}
 
-      {/* Preview modal */}
-      <Modal open={preview} onCancel={() => setPreview(false)} footer={null} width={820}
-        title={`Draft rate sheet & Schedule of Benefits — ${draft.rsId}`}>
+      {/* Preview modal — the formal rate sheet, matching the Sales-facing viewer */}
+      <Modal open={preview} onCancel={() => setPreview(false)} footer={null} width={1000}
+        title={`Rate sheet v${draft.revision} · draft · issued ${dayjs(draft.updatedAt ?? Date.now()).format('YYYY-MM-DD HH:mm')} by Actuarial`}>
         <Tag color="gold" style={{ marginBottom: 12 }}>DRAFT — illustrative sample</Tag>
-        <Table<DraftRateSheetRow> rowKey={(r) => `pv-${r.plan}-${r.type}-${r.ageCat}`} size="small" pagination={false}
-          dataSource={draft.rows} columns={[
-            { title: 'Type', dataIndex: 'type' },
-            { title: 'Plan', dataIndex: 'plan' },
-            { title: 'Age cat', dataIndex: 'ageCat' },
-            { title: 'Heads', dataIndex: 'count', align: 'right' },
-            { title: 'Annual b/VAT', align: 'right', render: (_: unknown, r) => peso2(r.annualBeforeVat) },
-            { title: 'VAT', align: 'right', render: (_: unknown, r) => peso2(r.vat) },
-            { title: 'Annual +VAT', align: 'right', render: (_: unknown, r) => peso2(r.annualInclVat) },
-          ]}
-          summary={() => (
-            <Table.Summary.Row>
-              <Table.Summary.Cell index={0} colSpan={3}><Text strong>Group total (before VAT)</Text></Table.Summary.Cell>
-              <Table.Summary.Cell index={3} align="right"><Text strong>{draft.headcount}</Text></Table.Summary.Cell>
-              <Table.Summary.Cell index={4} colSpan={3} align="right"><Text strong>{peso(draft.total)}</Text></Table.Summary.Cell>
-            </Table.Summary.Row>
-          )} />
+        <ProposalRateSchedule value={sampleRateSchedule()} editable={false} />
       </Modal>
     </FormSection>
   )
