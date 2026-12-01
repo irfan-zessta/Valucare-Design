@@ -12,8 +12,9 @@
 // Sales returns the sheet, both the Supervisor and the assigned Analyst are
 // notified (see domain/notifications.ts) and can revise & re-release from here.
 // ===========================================================================
-import { App, Alert, Button, Descriptions, Result } from 'antd'
-import { CheckCircleOutlined, RocketOutlined, SendOutlined } from '@ant-design/icons'
+import { useState } from 'react'
+import { Alert, Button, Descriptions, Modal, Result, Typography } from 'antd'
+import { CheckCircleFilled, CheckCircleOutlined, RocketOutlined, SendOutlined } from '@ant-design/icons'
 import { FormSection } from '../../../components/ui/FormSection'
 import { withEvent } from '../../../domain/caseHistory'
 import { canActuarial, roleLabel } from '../../../domain/access'
@@ -28,7 +29,9 @@ import { peso } from './pricing/pricingShared'
 const now = () => new Date().toISOString()
 
 export function ReleaseTracking({ c, patch, goArea, role, user }: ActuarialRequestProps) {
-  const { modal } = App.useApp()
+  // Milestone-complete overlay shown right after a release (mirrors the Sales
+  // "Account activated" celebration). Carries the version just sent.
+  const [sentVersion, setSentVersion] = useState<number | null>(null)
   const a = ensureActuarial(c)
   const pricing = ensurePricing(c)
   const draft = pricing.draft
@@ -64,9 +67,9 @@ export function ReleaseTracking({ c, patch, goArea, role, user }: ActuarialReque
 
   // ---- Release action ------------------------------------------------------
   const onRelease = () => {
+    const version = (c.quotation.rateSheets?.length ?? 0) + 1
     patch((prev) => {
       const cur = ensureActuarial(prev)
-      const version = (prev.quotation.rateSheets?.length ?? 0) + 1
       const sheet: RateSheet = {
         id: uid('rs'),
         version,
@@ -105,18 +108,14 @@ export function ReleaseTracking({ c, patch, goArea, role, user }: ActuarialReque
         { action: `Released rate sheet v${version} to Sales`, area: ACTUARIAL_AREA_LABELS.release },
       )
     })
-    modal.success({
-      title: 'Successfully sent to Sales',
-      content: 'The rate sheet has been released to Sales. It now appears in their rate sheets for review.',
-      okText: 'Done',
-    })
+    setSentVersion(version)
   }
 
   // ---- Re-release after a Sales return ------------------------------------
   const onReRelease = () => {
+    const version = (c.quotation.rateSheets?.length ?? 0) + 1
     patch((prev) => {
       const cur = ensureActuarial(prev)
-      const version = (prev.quotation.rateSheets?.length ?? 0) + 1
       const sheet: RateSheet = {
         id: uid('rs'),
         version,
@@ -155,11 +154,7 @@ export function ReleaseTracking({ c, patch, goArea, role, user }: ActuarialReque
         { action: `Re-released revised rate sheet v${version} to Sales`, area: ACTUARIAL_AREA_LABELS.release },
       )
     })
-    modal.success({
-      title: 'Successfully sent to Sales',
-      content: 'The revised rate sheet has been released to Sales. It now appears in their rate sheets for review.',
-      okText: 'Done',
-    })
+    setSentVersion(version)
   }
 
   return (
@@ -214,6 +209,23 @@ export function ReleaseTracking({ c, patch, goArea, role, user }: ActuarialReque
           </div>
         </div>
       )}
+
+      {/* ---- Milestone-complete overlay (animated check + ring) --------------- */}
+      <Modal open={sentVersion !== null} footer={null} centered width={440} onCancel={() => setSentVersion(null)}>
+        <div style={{ textAlign: 'center', padding: '12px 8px 4px' }}>
+          <div className="activate-success">
+            <span className="activate-success__ring" />
+            <CheckCircleFilled className="activate-success__check" />
+          </div>
+          <Typography.Title level={4} style={{ marginBottom: 4 }}>
+            Successfully sent to Sales 🎉
+          </Typography.Title>
+          <Typography.Paragraph type="secondary" style={{ marginBottom: 16 }}>
+            Rate sheet v{sentVersion} for {c.company.name} has been released — it now appears in Sales’ rate sheets for review.
+          </Typography.Paragraph>
+          <Button type="primary" onClick={() => setSentVersion(null)}>Done</Button>
+        </div>
+      </Modal>
     </>
   )
 }
