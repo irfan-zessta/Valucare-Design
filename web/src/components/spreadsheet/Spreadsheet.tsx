@@ -4,14 +4,31 @@
 //   • click to select a cell, double-click or type to edit;
 //   • a formula bar bound to the active cell;
 //   • Enter / Tab / arrow-key navigation, Esc to cancel;
-//   • multiple sheets via tabs.
+//   • multiple sheets via tabs;
+//   • a toolbar to add / remove rows & columns and format the selected cell
+//     (bold, text colour, fill colour).
 // Formulas are evaluated by WorkbookEngine. Which cells are editable and how
 // numbers display are controlled by the host via props.
+//
+// NOTE on structure & formatting: the host sheets are a live projection of a
+// domain record and their formulas reference fixed cells, so deleting a computed
+// row/column would break the calculation. Added rows/columns are therefore
+// appended as free (scratch) cells beyond the computed area, and "remove" pops
+// the last appended one. Cell formatting and appended-cell content are kept as a
+// local overlay on top of the projection — they live for as long as the workbook
+// is open.
 // ===========================================================================
 import { useMemo, useRef, useState } from 'react'
+import { Button, Tooltip } from 'antd'
+import {
+  BoldOutlined, ClearOutlined, DeleteColumnOutlined, DeleteRowOutlined,
+  InsertRowBelowOutlined, InsertRowRightOutlined,
+} from '@ant-design/icons'
 import { WorkbookEngine, makeAddr, numToCol, type WorkbookSheet } from './formula'
 
 export type ColFormat = 'currency' | 'percent' | 'number' | 'int' | 'text'
+
+interface CellFmt { bold?: boolean; color?: string; bg?: string }
 
 interface Props {
   sheets: WorkbookSheet[]
@@ -41,20 +58,37 @@ export function Spreadsheet({ sheets, onCellChange, readOnly, isEditable, colFor
   const [editText, setEditText] = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
 
+  // ---- Overlay state (presentation only; not written to the domain record) ---
+  const [fmtMap, setFmtMap] = useState<Record<string, CellFmt>>({})      // "Sheet!A1" -> format
+  const [extraRows, setExtraRows] = useState<Record<string, number>>({}) // appended rows per sheet
+  const [extraCols, setExtraCols] = useState<Record<string, number>>({}) // appended cols per sheet
+  const [extraCells, setExtraCells] = useState<Record<string, string>>({}) // "Sheet!A1" -> raw (appended region)
+
   const sheet = sheets.find((s) => s.name === activeSheet) ?? sheets[0]
   const engine = useMemo(() => new WorkbookEngine(sheets), [sheets])
 
   if (!sheet) return null
 
+  const addedRows = extraRows[sheet.name] ?? 0
+  const addedCols = extraCols[sheet.name] ?? 0
+  const totalRows = sheet.rows + addedRows
+  const totalCols = sheet.cols + addedCols
+
+  const isExtra = (col: number, row: number) => col > sheet.cols || row > sheet.rows
+  const keyOf = (col: number, row: number) => `${sheet.name}!${makeAddr(col, row)}`
+
   const canEdit = (col: number, row: number) => {
     if (readOnly) return false
+    if (isExtra(col, row)) return true // appended scratch cells are freely editable
     const addr = makeAddr(col, row)
     return isEditable ? isEditable(sheet.name, addr) : true
   }
 
-  const rawOf = (col: number, row: number) => sheet.cells[makeAddr(col, row)] ?? ''
+  const rawOf = (col: number, row: number) =>
+    isExtra(col, row) ? (extraCells[keyOf(col, row)] ?? '') : (sheet.cells[makeAddr(col, row)] ?? '')
 
   const displayOf = (col: number, row: number) => {
+    if (isExtra(col, row)) return extraCells[keyOf(col, row)] ?? ''
     const v = engine.value(sheet.name, makeAddr(col, row))
     if (typeof v === 'number') return v === 0 && rawOf(col, row) === '' ? '' : fmt(v, colFormat?.(sheet.name, col) ?? 'number')
     return String(v)
@@ -68,11 +102,16 @@ export function Spreadsheet({ sheets, onCellChange, readOnly, isEditable, colFor
     setTimeout(() => inputRef.current?.focus(), 0)
   }
 
+  const writeCell = (col: number, row: number, raw: string) => {
+    if (isExtra(col, row)) setExtraCells((m) => ({ ...m, [keyOf(col, row)]: raw }))
+    else onCellChange(sheet.name, makeAddr(col, row), raw)
+  }
+
   const commit = (move?: 'down' | 'right') => {
-    if (editing) onCellChange(sheet.name, makeAddr(sel.col, sel.row), editText)
+    if (editing) writeCell(sel.col, sel.row, editText)
     setEditing(false)
-    if (move === 'down') setSel((s) => ({ ...s, row: Math.min(sheet.rows, s.row + 1) }))
-    if (move === 'right') setSel((s) => ({ ...s, col: Math.min(sheet.cols, s.col + 1) }))
+    if (move === 'down') setSel((s) => ({ ...s, row: Math.min(totalRows, s.row + 1) }))
+    if (move === 'right') setSel((s) => ({ ...s, col: Math.min(totalCols, s.col + 1) }))
   }
 
   const onGridKey = (e: React.KeyboardEvent) => {
@@ -84,21 +123,61 @@ export function Spreadsheet({ sheets, onCellChange, readOnly, isEditable, colFor
     }
     if (e.key === 'Enter' || e.key === 'F2') { e.preventDefault(); startEdit(sel.col, sel.row) }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setSel((s) => ({ ...s, row: Math.max(1, s.row - 1) })) }
-    else if (e.key === 'ArrowDown') { e.preventDefault(); setSel((s) => ({ ...s, row: Math.min(sheet.rows, s.row + 1) })) }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); setSel((s) => ({ ...s, row: Math.min(totalRows, s.row + 1) })) }
     else if (e.key === 'ArrowLeft') { e.preventDefault(); setSel((s) => ({ ...s, col: Math.max(1, s.col - 1) })) }
-    else if (e.key === 'ArrowRight' || e.key === 'Tab') { e.preventDefault(); setSel((s) => ({ ...s, col: Math.min(sheet.cols, s.col + 1) })) }
-    else if (e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); if (canEdit(sel.col, sel.row)) onCellChange(sheet.name, makeAddr(sel.col, sel.row), '') }
+    else if (e.key === 'ArrowRight' || e.key === 'Tab') { e.preventDefault(); setSel((s) => ({ ...s, col: Math.min(totalCols, s.col + 1) })) }
+    else if (e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); if (canEdit(sel.col, sel.row)) writeCell(sel.col, sel.row, '') }
     else if (e.key.length === 1 && !e.metaKey && !e.ctrlKey) { startEdit(sel.col, sel.row, e.key) }
   }
+
+  // ---- Structure + formatting actions (operate on the active sheet / cell) ---
+  const bump = (set: React.Dispatch<React.SetStateAction<Record<string, number>>>, delta: number) =>
+    set((m) => ({ ...m, [sheet.name]: Math.max(0, (m[sheet.name] ?? 0) + delta) }))
+  const addRow = () => bump(setExtraRows, +1)
+  const removeRow = () => bump(setExtraRows, -1)
+  const addCol = () => bump(setExtraCols, +1)
+  const removeCol = () => bump(setExtraCols, -1)
+
+  const curKey = keyOf(sel.col, sel.row)
+  const curFmt = fmtMap[curKey] ?? {}
+  const patchFmt = (patch: CellFmt) => setFmtMap((m) => ({ ...m, [curKey]: { ...(m[curKey] ?? {}), ...patch } }))
+  const clearFmt = () => setFmtMap((m) => { const n = { ...m }; delete n[curKey]; return n })
 
   const selAddr = makeAddr(sel.col, sel.row)
   const selEditable = canEdit(sel.col, sel.row)
 
   const th: React.CSSProperties = { background: '#f4f6f8', border: '1px solid #d9d9d9', fontSize: 11, color: '#666', fontWeight: 600, textAlign: 'center', padding: '2px 6px', position: 'sticky', zIndex: 2 }
   const rowHead: React.CSSProperties = { ...th, left: 0, zIndex: 3, minWidth: 36 }
+  const divider: React.CSSProperties = { width: 1, height: 20, background: '#e2e2e2', margin: '0 2px' }
+  const swatch: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, color: '#555' }
+  const colorInput: React.CSSProperties = { width: 24, height: 24, padding: 0, border: '1px solid #d9d9d9', borderRadius: 4, cursor: 'pointer', background: 'none' }
 
   return (
     <div>
+      {/* Toolbar: structure + formatting */}
+      {!readOnly && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8, flexWrap: 'wrap' }}>
+          <Tooltip title="Add row below"><Button size="small" icon={<InsertRowBelowOutlined />} onClick={addRow} /></Tooltip>
+          <Tooltip title="Remove last added row"><Button size="small" icon={<DeleteRowOutlined />} disabled={addedRows === 0} onClick={removeRow} /></Tooltip>
+          <Tooltip title="Add column"><Button size="small" icon={<InsertRowRightOutlined />} onClick={addCol} /></Tooltip>
+          <Tooltip title="Remove last added column"><Button size="small" icon={<DeleteColumnOutlined />} disabled={addedCols === 0} onClick={removeCol} /></Tooltip>
+          <span style={divider} />
+          <Tooltip title="Bold">
+            <Button size="small" type={curFmt.bold ? 'primary' : 'default'} icon={<BoldOutlined />} onClick={() => patchFmt({ bold: !curFmt.bold })} />
+          </Tooltip>
+          <label style={swatch}>
+            <span>Text</span>
+            <input type="color" style={colorInput} value={curFmt.color ?? '#1f1f1f'} onChange={(e) => patchFmt({ color: e.target.value })} />
+          </label>
+          <label style={swatch}>
+            <span>Fill</span>
+            <input type="color" style={colorInput} value={curFmt.bg ?? '#ffffff'} onChange={(e) => patchFmt({ bg: e.target.value })} />
+          </label>
+          <Tooltip title="Clear formatting on this cell"><Button size="small" icon={<ClearOutlined />} onClick={clearFmt} /></Tooltip>
+          <span style={{ marginLeft: 'auto', fontSize: 12, color: '#999' }}>Selected {selAddr}</span>
+        </div>
+      )}
+
       {/* Formula bar */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
         <span style={{ minWidth: 48, fontWeight: 600, fontSize: 13, fontFamily: 'monospace', color: '#555' }}>{selAddr}</span>
@@ -139,24 +218,28 @@ export function Spreadsheet({ sheets, onCellChange, readOnly, isEditable, colFor
           <thead>
             <tr>
               <th style={{ ...rowHead, top: 0, zIndex: 4 }} />
-              {Array.from({ length: sheet.cols }, (_, i) => (
-                <th key={i} style={{ ...th, top: 0, minWidth: 110 }}>{numToCol(i + 1)}</th>
+              {Array.from({ length: totalCols }, (_, i) => (
+                <th key={i} style={{ ...th, top: 0, minWidth: 110, color: i + 1 > sheet.cols ? '#9aa' : '#666' }}>{numToCol(i + 1)}</th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {Array.from({ length: sheet.rows }, (_, r) => {
+            {Array.from({ length: totalRows }, (_, r) => {
               const row = r + 1
               return (
                 <tr key={row}>
-                  <th style={rowHead}>{row}</th>
-                  {Array.from({ length: sheet.cols }, (_, c) => {
+                  <th style={{ ...rowHead, color: row > sheet.rows ? '#9aa' : '#666' }}>{row}</th>
+                  {Array.from({ length: totalCols }, (_, c) => {
                     const col = c + 1
                     const isSel = sel.col === col && sel.row === row
                     const isEditing = isSel && editing
                     const editableHere = canEdit(col, row)
-                    const v = engine.value(sheet.name, makeAddr(col, row))
-                    const isNum = typeof v === 'number'
+                    const extra = isExtra(col, row)
+                    const numVal = extra ? null : engine.value(sheet.name, makeAddr(col, row))
+                    const isNum = typeof numVal === 'number'
+                    const cf = fmtMap[keyOf(col, row)] ?? {}
+                    const baseBg = extra ? '#fcfcfd' : (editableHere ? '#fff' : '#fbfbfb')
+                    const baseColor = editableHere ? '#1f1f1f' : '#333'
                     return (
                       <td key={col}
                         onClick={() => { setSel({ col, row }); if (editing) commit() }}
@@ -167,8 +250,9 @@ export function Spreadsheet({ sheets, onCellChange, readOnly, isEditable, colFor
                           fontSize: 13, minWidth: 110, height: 26, cursor: 'cell',
                           textAlign: isNum ? 'right' : 'left',
                           fontVariantNumeric: 'tabular-nums',
-                          background: editableHere ? '#fff' : '#fbfbfb',
-                          color: editableHere ? '#1f1f1f' : '#333',
+                          fontWeight: cf.bold ? 700 : undefined,
+                          background: cf.bg ?? baseBg,
+                          color: cf.color ?? baseColor,
                           whiteSpace: 'nowrap',
                         }}>
                         {isEditing ? (
