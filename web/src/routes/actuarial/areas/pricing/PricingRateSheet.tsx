@@ -36,8 +36,9 @@ const now = () => new Date().toISOString()
 
 export function PricingRateSheet({ c, patch, goArea, role, user }: ActuarialRequestProps) {
   const { message } = App.useApp()
-  // View toggle: guided 5-step flow vs the full Excel-style workbook.
-  const [fullWorkbook, setFullWorkbook] = useState(false)
+  // View toggle: defaults to the full Excel-style workbook; the analyst can
+  // switch to the guided 5-step flow via "Back to guided view".
+  const [fullWorkbook, setFullWorkbook] = useState(true)
   const a = ensureActuarial(c)
   const pricing = ensurePricing(c)
   const result = computePricing(c)
