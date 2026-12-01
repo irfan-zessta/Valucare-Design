@@ -195,6 +195,18 @@ export function Spreadsheet({ sheets, onCellChange, readOnly, isEditable, colFor
     setExtraSheets((xs) => [...xs, { name, rows: 20, cols: 8, cells: {} }])
     setActiveSheet(name); setSel({ col: 1, row: 1 }); setEditing(false)
   }
+  const sheetIsCustom = (name: string) => extraSheets.some((s) => s.name === name)
+  const stripSheet = <T,>(m: Record<string, T>, name: string): Record<string, T> =>
+    Object.fromEntries(Object.entries(m).filter(([k]) => !k.startsWith(`${name}!`)))
+  const deleteSheet = (name: string) => {
+    setExtraSheets((xs) => xs.filter((s) => s.name !== name))
+    setFmtMap((m) => stripSheet(m, name)); setExtraCells((m) => stripSheet(m, name))
+    setColW((m) => stripSheet(m, name)); setRowH((m) => stripSheet(m, name))
+    setExtraRows((m) => { const n = { ...m }; delete n[name]; return n })
+    setExtraCols((m) => { const n = { ...m }; delete n[name]; return n })
+    setLabels((m) => { const n = { ...m }; delete n[name]; return n })
+    if (activeSheet === name) { setActiveSheet(sheets[0]?.name ?? ''); setSel({ col: 1, row: 1 }); setEditing(false) }
+  }
   const startRename = (name: string) => { setRenaming(name); setRenameText(labelOf(name)) }
   const commitRename = () => {
     if (renaming) {
@@ -284,6 +296,11 @@ export function Spreadsheet({ sheets, onCellChange, readOnly, isEditable, colFor
               color: s.name === activeSheet ? '#1a4e8a' : '#555',
             }}>
             {labelOf(s.name)}
+            {!readOnly && sheetIsCustom(s.name) && (
+              <span role="button" aria-label={`Delete ${labelOf(s.name)}`} title="Delete page"
+                onClick={(e) => { e.stopPropagation(); deleteSheet(s.name) }}
+                style={{ marginLeft: 8, color: '#b0b4ba', fontWeight: 700, cursor: 'pointer' }}>×</span>
+            )}
           </button>
         ))}
         {!readOnly && (
