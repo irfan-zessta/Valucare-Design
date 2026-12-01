@@ -63,6 +63,9 @@ export function Spreadsheet({ sheets, onCellChange, readOnly, isEditable, colFor
   const [extraRows, setExtraRows] = useState<Record<string, number>>({}) // appended rows per sheet
   const [extraCols, setExtraCols] = useState<Record<string, number>>({}) // appended cols per sheet
   const [extraCells, setExtraCells] = useState<Record<string, string>>({}) // "Sheet!A1" -> raw (appended region)
+  const [colW, setColW] = useState<Record<string, number>>({})           // "Sheet!col" -> width px
+  const [rowH, setRowH] = useState<Record<string, number>>({})           // "Sheet!row" -> height px
+  const resizeRef = useRef<{ type: 'col' | 'row'; idx: number; start: number; startSize: number } | null>(null)
 
   const sheet = sheets.find((s) => s.name === activeSheet) ?? sheets[0]
   const engine = useMemo(() => new WorkbookEngine(sheets), [sheets])
@@ -76,6 +79,35 @@ export function Spreadsheet({ sheets, onCellChange, readOnly, isEditable, colFor
 
   const isExtra = (col: number, row: number) => col > sheet.cols || row > sheet.rows
   const keyOf = (col: number, row: number) => `${sheet.name}!${makeAddr(col, row)}`
+
+  const DEFAULT_W = 110
+  const DEFAULT_H = 26
+  const colWidth = (col: number) => colW[`${sheet.name}!${col}`] ?? DEFAULT_W
+  const rowHeight = (row: number) => rowH[`${sheet.name}!${row}`] ?? DEFAULT_H
+
+  // ---- Column / row resizing (drag the header border) ----------------------
+  const onResizeMove = (e: MouseEvent) => {
+    const r = resizeRef.current
+    if (!r) return
+    if (r.type === 'col') {
+      const w = Math.max(40, r.startSize + (e.clientX - r.start))
+      setColW((m) => ({ ...m, [`${sheet.name}!${r.idx}`]: w }))
+    } else {
+      const h = Math.max(20, r.startSize + (e.clientY - r.start))
+      setRowH((m) => ({ ...m, [`${sheet.name}!${r.idx}`]: h }))
+    }
+  }
+  const onResizeUp = () => {
+    resizeRef.current = null
+    window.removeEventListener('mousemove', onResizeMove)
+    window.removeEventListener('mouseup', onResizeUp)
+  }
+  const startResize = (e: React.MouseEvent, type: 'col' | 'row', idx: number) => {
+    e.preventDefault(); e.stopPropagation()
+    resizeRef.current = { type, idx, start: type === 'col' ? e.clientX : e.clientY, startSize: type === 'col' ? colWidth(idx) : rowHeight(idx) }
+    window.addEventListener('mousemove', onResizeMove)
+    window.addEventListener('mouseup', onResizeUp)
+  }
 
   const canEdit = (col: number, row: number) => {
     if (readOnly) return false
@@ -146,8 +178,12 @@ export function Spreadsheet({ sheets, onCellChange, readOnly, isEditable, colFor
   const selAddr = makeAddr(sel.col, sel.row)
   const selEditable = canEdit(sel.col, sel.row)
 
+  const ROW_HEAD_W = 40
+  const tableWidth = ROW_HEAD_W + Array.from({ length: totalCols }, (_, i) => colWidth(i + 1)).reduce((a, b) => a + b, 0)
+  const resizeHandle: React.CSSProperties = { position: 'absolute', userSelect: 'none', zIndex: 5 }
+
   const th: React.CSSProperties = { background: '#f4f6f8', border: '1px solid #d9d9d9', fontSize: 11, color: '#666', fontWeight: 600, textAlign: 'center', padding: '2px 6px', position: 'sticky', zIndex: 2 }
-  const rowHead: React.CSSProperties = { ...th, left: 0, zIndex: 3, minWidth: 36 }
+  const rowHead: React.CSSProperties = { ...th, left: 0, zIndex: 3, width: ROW_HEAD_W, minWidth: ROW_HEAD_W }
   const divider: React.CSSProperties = { width: 1, height: 20, background: '#e2e2e2', margin: '0 2px' }
   const swatch: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, color: '#555' }
   const colorInput: React.CSSProperties = { width: 24, height: 24, padding: 0, border: '1px solid #d9d9d9', borderRadius: 4, cursor: 'pointer', background: 'none' }
@@ -214,13 +250,20 @@ export function Spreadsheet({ sheets, onCellChange, readOnly, isEditable, colFor
       {/* Grid */}
       <div tabIndex={0} onKeyDown={onGridKey}
         style={{ overflow: 'auto', maxHeight: height, border: '1px solid #d9d9d9', borderRadius: 6, outline: 'none' }}>
-        <table style={{ borderCollapse: 'separate', borderSpacing: 0 }}>
+        <table style={{ borderCollapse: 'separate', borderSpacing: 0, tableLayout: 'fixed', width: tableWidth }}>
           <thead>
             <tr>
               <th style={{ ...rowHead, top: 0, zIndex: 4 }} />
-              {Array.from({ length: totalCols }, (_, i) => (
-                <th key={i} style={{ ...th, top: 0, minWidth: 110, color: i + 1 > sheet.cols ? '#9aa' : '#666' }}>{numToCol(i + 1)}</th>
-              ))}
+              {Array.from({ length: totalCols }, (_, i) => {
+                const col = i + 1
+                return (
+                  <th key={i} style={{ ...th, top: 0, width: colWidth(col), color: col > sheet.cols ? '#9aa' : '#666' }}>
+                    {numToCol(col)}
+                    <div onMouseDown={(e) => startResize(e, 'col', col)}
+                      style={{ ...resizeHandle, top: 0, right: 0, width: 6, height: '100%', cursor: 'col-resize' }} />
+                  </th>
+                )
+              })}
             </tr>
           </thead>
           <tbody>
@@ -228,7 +271,11 @@ export function Spreadsheet({ sheets, onCellChange, readOnly, isEditable, colFor
               const row = r + 1
               return (
                 <tr key={row}>
-                  <th style={{ ...rowHead, color: row > sheet.rows ? '#9aa' : '#666' }}>{row}</th>
+                  <th style={{ ...rowHead, height: rowHeight(row), color: row > sheet.rows ? '#9aa' : '#666' }}>
+                    {row}
+                    <div onMouseDown={(e) => startResize(e, 'row', row)}
+                      style={{ ...resizeHandle, left: 0, bottom: 0, height: 6, width: '100%', cursor: 'row-resize' }} />
+                  </th>
                   {Array.from({ length: totalCols }, (_, c) => {
                     const col = c + 1
                     const isSel = sel.col === col && sel.row === row
@@ -247,13 +294,13 @@ export function Spreadsheet({ sheets, onCellChange, readOnly, isEditable, colFor
                         style={{
                           border: isSel ? '2px solid #2b6cb0' : '1px solid #eee',
                           padding: isEditing ? 0 : '3px 8px',
-                          fontSize: 13, minWidth: 110, height: 26, cursor: 'cell',
+                          fontSize: 13, width: colWidth(col), height: rowHeight(row), cursor: 'cell',
                           textAlign: isNum ? 'right' : 'left',
                           fontVariantNumeric: 'tabular-nums',
                           fontWeight: cf.bold ? 700 : undefined,
                           background: cf.bg ?? baseBg,
                           color: cf.color ?? baseColor,
-                          whiteSpace: 'nowrap',
+                          whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
                         }}>
                         {isEditing ? (
                           <input ref={inputRef} value={editText}
