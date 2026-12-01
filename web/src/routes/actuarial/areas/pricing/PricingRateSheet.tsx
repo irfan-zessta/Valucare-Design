@@ -138,15 +138,6 @@ export function PricingRateSheet({ c, patch, goArea, role, user }: ActuarialRequ
 
   return (
     <>
-      {/* View toggle */}
-      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 16 }}>
-        {fullWorkbook ? (
-          <Button icon={<UnorderedListOutlined />} onClick={() => setFullWorkbook(false)}>Back to guided view</Button>
-        ) : (
-          <Button icon={<TableOutlined />} onClick={() => setFullWorkbook(true)}>Open full workbook</Button>
-        )}
-      </div>
-
       {fullWorkbook ? (
         <>
           <PricingWorkbookGrid {...stepProps} />
@@ -199,6 +190,7 @@ export function PricingRateSheet({ c, patch, goArea, role, user }: ActuarialRequ
 
           {/* Footer */}
           <div className="app-form-floatbar">
+            <Button icon={<TableOutlined />} onClick={() => setFullWorkbook(true)}>Open full workbook</Button>
             <IllustrativeNote />
             <div className="app-form-floatbar__actions">
               {stepIdx > 0 && (
