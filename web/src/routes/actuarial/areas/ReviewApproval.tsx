@@ -10,7 +10,7 @@
 // approve their own work (maker-checker).
 // ===========================================================================
 import { useState } from 'react'
-import { Alert, App, Button, Descriptions, Input, Result, Space, Table, Tag, Timeline, Typography } from 'antd'
+import { Alert, App, Button, Descriptions, Input, Modal, Result, Table, Tag, Timeline, Typography } from 'antd'
 import { AuditOutlined, CheckCircleOutlined, RollbackOutlined } from '@ant-design/icons'
 import { FormSection } from '../../../components/ui/FormSection'
 import { withEvent } from '../../../domain/caseHistory'
@@ -112,6 +112,7 @@ export function ReviewApproval({ c, patch, goArea, role, user }: ActuarialReques
   }
 
   return (
+    <>
     <FormSection wide title="Review & Approval"
       description="Review the submitted rate-sheet package and either approve it for release or return it to the analyst for correction.">
 
@@ -185,36 +186,36 @@ export function ReviewApproval({ c, patch, goArea, role, user }: ActuarialReques
         </>
       )}
 
-      {/* Decision panel */}
-      {pending && (
-        canApprove && !isMaker ? (
-          <div style={{ marginTop: 20, borderTop: '1px solid #f0f0f0', paddingTop: 16 }}>
-            <Text strong>Your decision</Text>
-            {returning ? (
-              <Space direction="vertical" style={{ display: 'flex', marginTop: 8 }}>
-                <Input.TextArea rows={3} placeholder="Reason for returning (what should the analyst correct?)" value={reason} onChange={(e) => setReason(e.target.value)} />
-                <Space>
-                  <Button danger type="primary" icon={<RollbackOutlined />} onClick={onReturn}>Confirm return</Button>
-                  <Button onClick={() => { setReturning(false); setReason('') }}>Cancel</Button>
-                </Space>
-              </Space>
-            ) : (
-              <Space style={{ marginTop: 8 }}>
-                <Button type="primary" icon={<CheckCircleOutlined />} onClick={onApprove}>Approve</Button>
-                <Button danger icon={<RollbackOutlined />} onClick={() => setReturning(true)}>Return for correction</Button>
-              </Space>
-            )}
-          </div>
-        ) : isMaker ? (
-          <Alert type="info" showIcon style={{ marginTop: 20 }}
-            message="Awaiting review"
-            description="You prepared this rate sheet. A Supervisor or FA reviews and approves it — you can't approve your own work." />
-        ) : (
-          <Alert type="info" showIcon style={{ marginTop: 20 }}
-            message="Awaiting review by a Supervisor / FA"
-            description={`The ${roleLabel(role)} role can view this package but can't approve it.`} />
-        )
+      {/* Informational states — the decision actions live on the floating bar */}
+      {pending && isMaker && (
+        <Alert type="info" showIcon style={{ marginTop: 20 }}
+          message="Awaiting review"
+          description="You prepared this rate sheet. A Supervisor or FA reviews and approves it — you can't approve your own work." />
+      )}
+      {pending && !isMaker && !canApprove && (
+        <Alert type="info" showIcon style={{ marginTop: 20 }}
+          message="Awaiting review by a Supervisor / FA"
+          description={`The ${roleLabel(role)} role can view this package but can't approve it.`} />
       )}
     </FormSection>
+
+    {/* Decision actions — on the floating action bar */}
+    {pending && canApprove && !isMaker && (
+      <div className="app-form-floatbar">
+        <span style={{ fontSize: 13, fontWeight: 600, color: '#4b5563' }}>Your decision</span>
+        <div className="app-form-floatbar__actions">
+          <Button type="primary" icon={<CheckCircleOutlined />} onClick={onApprove}>Approve</Button>
+          <Button danger icon={<RollbackOutlined />} onClick={() => setReturning(true)}>Return for correction</Button>
+        </div>
+      </div>
+    )}
+
+    {/* Return-for-correction reason */}
+    <Modal open={returning} title="Return for correction" okText="Confirm return" okButtonProps={{ danger: true }}
+      onOk={onReturn} onCancel={() => { setReturning(false); setReason('') }}>
+      <p style={{ marginTop: 0 }}>Tell the analyst what to correct — this sends the rate sheet back to Pricing &amp; Rate Sheet.</p>
+      <Input.TextArea rows={3} placeholder="Reason for returning" value={reason} onChange={(e) => setReason(e.target.value)} />
+    </Modal>
+    </>
   )
 }
