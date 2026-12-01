@@ -86,7 +86,9 @@ export function ReviewApproval({ c, patch, goArea, role, user }: ActuarialReques
         { action: 'Approved rate sheet', area: ACTUARIAL_AREA_LABELS.approval, to: ACTUARIAL_AREA_LABELS.release },
       )
     })
-    message.success('Rate sheet approved — ready for release.')
+    message.success('Rate sheet approved — moving to Release & Tracking.')
+    // Approval complete → advance the view to the next stage automatically.
+    goArea('release')
   }
 
   const onReturn = () => {
