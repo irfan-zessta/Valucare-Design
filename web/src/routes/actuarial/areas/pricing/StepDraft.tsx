@@ -6,9 +6,8 @@
 // Benefits, stale-detection against the live pricing, and Save / Preview /
 // Submit for review.
 // ===========================================================================
-import { useEffect, useState } from 'react'
 import { Alert, Button, Input, Modal, Result, Space, Table, Tag, Typography } from 'antd'
-import { EyeOutlined, FileAddOutlined, SaveOutlined, SendOutlined } from '@ant-design/icons'
+import { FileAddOutlined } from '@ant-design/icons'
 import { FormSection } from '../../../../components/ui/FormSection'
 import { pricingSignature, type DraftRateSheet, type DraftRateSheetRow } from '../../../../domain/actuarialPricing'
 import { formatDateTime } from '../../../../lib/format'
@@ -22,18 +21,17 @@ interface Props extends PricingStepProps {
   preparedBy: string
   onCreate: () => void
   onUpdateFromPricing: () => void
-  onSaveWording: (w: Wording) => void
-  onSubmit: (w: Wording) => void
+  // Draft editing state is owned by the parent so Preview / Save draft / Submit
+  // can live on the floating action bar.
+  wording: Wording
+  setWording: (updater: (w: Wording) => Wording) => void
+  preview: boolean
+  setPreview: (open: boolean) => void
 }
 
 export function StepDraft(props: Props) {
-  const { c, pricing, result, readOnly, preparedBy, onCreate, onUpdateFromPricing, onSaveWording, onSubmit } = props
+  const { c, pricing, result, readOnly, preparedBy, onCreate, onUpdateFromPricing, wording, setWording, preview, setPreview } = props
   const draft = pricing.draft
-  const [preview, setPreview] = useState(false)
-  const [wording, setWording] = useState<Wording>(draft?.wording ?? { coverage: '', validity: '', conditions: '', remarks: '' })
-
-  // Re-sync the local wording when a new draft is created / refreshed.
-  useEffect(() => { if (draft) setWording(draft.wording) }, [draft?.revision, draft?.rsId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- Before a draft exists ----------------------------------------------
   if (!draft) {
@@ -168,16 +166,8 @@ export function StepDraft(props: Props) {
         <div><Text type="secondary" style={{ fontSize: 12 }}>Approval</Text><div>Actuarial Supervisor · on submission for review</div></div>
       </div>
 
-      {/* Actions */}
-      {editable ? (
-        <div style={{ marginTop: 20, display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-          <Button icon={<EyeOutlined />} onClick={() => setPreview(true)}>Preview</Button>
-          <Button icon={<SaveOutlined />} onClick={() => onSaveWording(wording)}>Save draft</Button>
-          <Button type="primary" icon={<SendOutlined />} disabled={result.errors > 0} onClick={() => onSubmit(wording)}>
-            Submit for review ›
-          </Button>
-        </div>
-      ) : (
+      {/* Actions (Preview / Save draft / Submit) now live on the floating action bar. */}
+      {!editable && (
         <Alert style={{ marginTop: 20 }} type="info" showIcon message="This version is protected — it has been submitted or beyond." />
       )}
 

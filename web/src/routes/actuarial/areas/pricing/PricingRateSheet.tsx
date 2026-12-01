@@ -8,9 +8,9 @@
 // Steps are freely revisitable; every figure recalculates from the assumptions.
 // Submitting the draft advances the request to Review & Approval.
 // ===========================================================================
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { App, Alert, Button, Tag, Typography } from 'antd'
-import { CheckCircleOutlined, FileAddOutlined, SendOutlined, TableOutlined, UnorderedListOutlined } from '@ant-design/icons'
+import { CheckCircleOutlined, EyeOutlined, FileAddOutlined, SaveOutlined, SendOutlined, TableOutlined, UnorderedListOutlined } from '@ant-design/icons'
 import { FormSection } from '../../../../components/ui/FormSection'
 import { withEvent } from '../../../../domain/caseHistory'
 import { canActuarial } from '../../../../domain/access'
@@ -55,6 +55,16 @@ export function PricingRateSheet({ c, patch, goArea, role, user }: ActuarialRequ
   const [step, setStep] = useState<PricingStepId>(pricing.step ?? 'source')
   const stepIdx = PRICING_STEPS.findIndex((s) => s.id === step)
   const stepMeta = PRICING_STEPS[stepIdx]
+
+  // Draft document editing state is lifted here so the draft's actions (Preview
+  // / Save draft / Submit) can live on the floating action bar instead of
+  // inline inside the document.
+  const [wording, setWording] = useState<DraftRateSheet['wording']>(
+    pricing.draft?.wording ?? { coverage: '', validity: '', conditions: '', remarks: '' },
+  )
+  const [preview, setPreview] = useState(false)
+  // Re-sync when a new draft is created / refreshed.
+  useEffect(() => { if (pricing.draft) setWording(pricing.draft.wording) }, [pricing.draft?.revision, pricing.draft?.rsId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- Persistence (data edits only; no-op when read-only) -----------------
   const setPricing: PricingStepProps['setPricing'] = (recipe) => {
@@ -192,8 +202,10 @@ export function PricingRateSheet({ c, patch, goArea, role, user }: ActuarialRequ
               preparedBy={preparedBy}
               onCreate={onCreate}
               onUpdateFromPricing={onUpdateFromPricing}
-              onSaveWording={onSaveWording}
-              onSubmit={onSubmit} />
+              wording={wording}
+              setWording={setWording}
+              preview={preview}
+              setPreview={setPreview} />
           )}
 
           {/* Footer */}
@@ -207,6 +219,16 @@ export function PricingRateSheet({ c, patch, goArea, role, user }: ActuarialRequ
                 <Button type="primary" icon={<CheckCircleOutlined />} onClick={advance}>
                   {stepMeta.primary} ›
                 </Button>
+              )}
+              {step === 'draft' && pricing.draft && !readOnly && (
+                <>
+                  <Button icon={<EyeOutlined />} onClick={() => setPreview(true)}>Preview</Button>
+                  <Button icon={<SaveOutlined />} onClick={() => onSaveWording(wording)}>Save draft</Button>
+                  <Button type="primary" icon={<SendOutlined />} disabled={result.errors > 0}
+                    onClick={() => onSubmit(wording)}>
+                    Submit for review ›
+                  </Button>
+                </>
               )}
             </div>
           </div>
