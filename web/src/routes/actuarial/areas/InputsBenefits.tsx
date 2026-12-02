@@ -244,18 +244,11 @@ export function InputsBenefits({ c, patch, goArea, role, user }: ActuarialReques
 
       {/* Action bar */}
       <div className="app-form-floatbar">
-        <Text type="secondary">
-          {readOnly
-            ? 'Read-only — this request is assigned to another analyst.'
-            : noPlans || planErrors
-              ? 'Define at least one plan with a name and MBL to continue.'
-              : totalLives === 0
-                ? 'Confirm the member counts to continue.'
-                : 'Save your inputs, then continue to Pricing & Rate Sheet.'}
-        </Text>
+        {!readOnly && (
+          <Button icon={<ExperimentOutlined />} onClick={loadSampleData}>Load sample data</Button>
+        )}
         {!readOnly && (
           <div className="app-form-floatbar__actions">
-            <Button icon={<ExperimentOutlined />} onClick={loadSampleData}>Load sample data</Button>
             <Button icon={<SaveOutlined />} disabled={!canSave} onClick={save}>Save inputs</Button>
             <Button type="primary" icon={<CheckCircleOutlined />} disabled={!canSave} onClick={continueToPricing}>
               Continue to Pricing &amp; Rate Sheet ›
