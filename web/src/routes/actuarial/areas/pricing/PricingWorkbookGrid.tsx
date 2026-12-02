@@ -11,6 +11,7 @@
 // toggle can live on the floating bar alongside the other actions.
 // ===========================================================================
 import { useState } from 'react'
+import type { ReactNode } from 'react'
 import { Alert } from 'antd'
 import { FormSection } from '../../../../components/ui/FormSection'
 import { Spreadsheet } from '../../../../components/spreadsheet/Spreadsheet'
@@ -19,12 +20,14 @@ import { buildPricingWorkbook } from '../../../../domain/pricingWorkbook'
 import type { PricingStepProps } from './pricingShared'
 
 export function PricingWorkbookGrid({
-  c, readOnly, setPricing, loaded, imported, onImportedChange,
+  c, readOnly, setPricing, loaded, imported, onImportedChange, headerExtra,
 }: PricingStepProps & {
   loaded: boolean
   /** Sheets parsed from an uploaded .xlsx/.csv; takes precedence when present. */
   imported: WorkbookSheet[] | null
   onImportedChange: (sheet: string, addr: string, raw: string) => void
+  /** Top-right header control (the .xlsx import / clear-import action). */
+  headerExtra?: ReactNode
 }) {
   // Local-only scratch cells for the blank workbook (not persisted to the record).
   const [plainCells, setPlainCells] = useState<Record<string, string>>({})
@@ -39,7 +42,7 @@ export function PricingWorkbookGrid({
       : 'A blank workbook to work in. Use “Load sample data” below to bring in this request’s pricing model — Assumptions, Experience, Members and Rates — with live formulas. Already built this in another app? Use “Import .xlsx” to upload that file and fetch its data here.'
 
   return (
-    <FormSection wide title="Full workbook" description={description}>
+    <FormSection wide title="Full workbook" description={description} extra={headerExtra}>
 
       {imported ? (
         <>

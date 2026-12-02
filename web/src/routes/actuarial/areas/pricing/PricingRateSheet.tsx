@@ -172,20 +172,20 @@ export function PricingRateSheet({ c, patch, goArea, role, user }: ActuarialRequ
       {fullWorkbook ? (
         <>
           <PricingWorkbookGrid {...stepProps} loaded={sampleLoaded}
-            imported={imported} onImportedChange={onImportedChange} />
+            imported={imported} onImportedChange={onImportedChange}
+            headerExtra={!readOnly && (imported ? (
+              <Button type="text" icon={<ClearOutlined />} onClick={clearImport}>Clear import</Button>
+            ) : (
+              <Upload accept=".xlsx,.xls,.csv" showUploadList={false} beforeUpload={importFile}>
+                <Button icon={<ImportOutlined />}>Import .xlsx</Button>
+              </Upload>
+            ))} />
           <div className="app-form-floatbar">
             {!imported && (
               <Button type="text" icon={<DatabaseOutlined />} onClick={() => setSampleLoaded((v) => !v)}>
                 {sampleLoaded ? 'Clear sample data' : 'Load sample data'}
               </Button>
             )}
-            {!readOnly && (imported ? (
-              <Button type="text" icon={<ClearOutlined />} onClick={clearImport}>Clear import</Button>
-            ) : (
-              <Upload accept=".xlsx,.xls,.csv" showUploadList={false} beforeUpload={importFile}>
-                <Button type="text" icon={<ImportOutlined />}>Import .xlsx</Button>
-              </Upload>
-            ))}
             <div className="app-form-floatbar__actions">
               <Button icon={<UnorderedListOutlined />} onClick={() => setFullWorkbook(false)}>
                 Back to guided view
