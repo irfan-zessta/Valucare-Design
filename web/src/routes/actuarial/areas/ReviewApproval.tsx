@@ -172,18 +172,23 @@ export function ReviewApproval({ c, patch, goArea, role, user }: ActuarialReques
       {/* Rate-sheet revision & decision history live in the "Rate sheet &
           versions" card below this panel. */}
 
-      {/* Informational states — the decision actions live on the floating bar */}
-      {pending && isMaker && (
-        <Alert type="info" showIcon style={{ marginTop: 20 }}
-          message="Awaiting review"
-          description="You prepared this rate sheet. A Supervisor or FA reviews and approves it — you can't approve your own work." />
-      )}
+      {/* Informational states — the decision actions live on the floating bar.
+          The maker's "awaiting review" note lives on the floating bar below. */}
       {pending && !isMaker && !canApprove && (
         <Alert type="info" showIcon style={{ marginTop: 20 }}
           message="Awaiting review by a Supervisor / FA"
           description={`The ${roleLabel(role)} role can view this package but can't approve it.`} />
       )}
     </FormSection>
+
+    {/* Maker's awaiting-review note — minimal, colourless, on the floating bar */}
+    {pending && isMaker && (
+      <div className="app-form-floatbar">
+        <Text type="secondary" style={{ fontSize: 13 }}>
+          Awaiting review — you prepared this rate sheet. A Supervisor or FA reviews and approves it; you can’t approve your own work.
+        </Text>
+      </div>
+    )}
 
     {/* Decision actions — on the floating action bar */}
     {pending && canApprove && !isMaker && (
