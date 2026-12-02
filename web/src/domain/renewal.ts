@@ -664,6 +664,43 @@ function log(rn: RenewalCase, text: string) {
 function addDoc(rn: RenewalCase, name: string, kind: string) {
   rn.documents.push({ name, kind, at: stamp(), sample: true })
 }
+
+/**
+ * Seed the supporting-documents set on a preset-advanced demo renewal.
+ *
+ * applyPreset() advances a case through its lifecycle SILENTLY (no activity-log
+ * spam), which also means the addDoc() calls bundled into those actions are
+ * skipped — so scripted demo cases otherwise carry an empty Supporting documents
+ * panel. This re-adds the documents each stage would have produced, so the panel
+ * reads like real work across EVERY demo case (both the Sales renewal screens and
+ * the Actuarial renewal "Supporting documents" card). Everything is sample data.
+ */
+function seedPresetDocuments(rn: RenewalCase, preset: RenewalPreset) {
+  if (preset === 'new') return
+  const rsId = `RS-RN-${rn.code.replace(/^MA-/, '')}`
+  // Consolidated masked report set — produced once all three extracts are in.
+  addDoc(rn, 'Masked utilization report', 'Report')
+  addDoc(rn, 'Top utilization (client) report', 'Report')
+  addDoc(rn, 'Pre-actuarial summary', 'Report')
+  // Actuarial rate sheet, marked SOB and the released sheet — every preset other
+  // than "new" already has a rate response loaded.
+  addDoc(rn, `Renewal rate sheet ${rsId} v1`, 'Rate sheet')
+  addDoc(rn, 'Marked renewal SOB — Status quo', 'SOB')
+  addDoc(rn, 'Released renewal rate sheet v1', 'Rate sheet')
+  // Proposal package — anything sent to the client or beyond.
+  if (['sent', 'accepted', 'completed', 'not_renewed'].includes(preset)) {
+    addDoc(rn, 'Renewal proposal v1', 'Proposal')
+  }
+  if (['accepted', 'completed'].includes(preset)) addDoc(rn, 'Signed acceptance', 'Acceptance')
+  if (preset === 'not_renewed') addDoc(rn, 'Non-renewal advisory', 'Advisory')
+  // Completed renewals also carry the contract pack.
+  if (preset === 'completed') {
+    addDoc(rn, 'Certificate of Coverage (CoC)', 'CoC')
+    addDoc(rn, 'Commission Rate Form', 'CRF')
+    addDoc(rn, 'Renewal contract', 'Contract')
+    addDoc(rn, 'Data Sharing Agreement (DSA)', 'DSA')
+  }
+}
 export function recipientOf(rn: RenewalCase): string {
   return rn.channel === 'Direct'
     ? `${rn.contacts[0]?.name ?? 'Client contact'} (client contact)`
@@ -746,6 +783,7 @@ export function applyPreset(rn: RenewalCase, preset: RenewalPreset) {
     rn.setup.memberData = sampleMemberData()
     rn.setup.mdaStatus = 'Acknowledged'
   }
+  seedPresetDocuments(rn, preset)
   if (preset === 'completed') {
     rn.setup.coc = { previewed: true, from: rn.renewal.from, to: rn.renewal.from }
     rn.setup.kyc = 'Screening cleared'
