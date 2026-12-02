@@ -13,6 +13,7 @@
 // stays visible here but separate from the business persona.
 // ===========================================================================
 import { useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { App, Input, Popover, Typography, Button, Divider } from 'antd'
 import type { TooltipPlacement } from 'antd/es/tooltip'
 import { DownOutlined, CheckOutlined, LogoutOutlined, SearchOutlined } from '@ant-design/icons'
@@ -21,7 +22,7 @@ import { useAuth } from '../../auth/AuthProvider'
 import { useUnsavedChangesState } from '../../state/UnsavedChangesProvider'
 import { useShellActions } from './shellContext'
 import { roleLabel } from '../../domain/access'
-import { groupedUsers, userTitle, type DemoUser } from '../../domain/demoRoster'
+import { groupedUsers, roleHomePath, userTitle, type DemoUser } from '../../domain/demoRoster'
 import { Avatar } from './Avatar'
 
 export function ViewAsSwitcher({
@@ -38,6 +39,7 @@ export function ViewAsSwitcher({
   const { isDirty, canSave, saveNow } = useUnsavedChangesState()
   const { requestLogout } = useShellActions()
   const { message, modal } = App.useApp()
+  const navigate = useNavigate()
 
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -64,6 +66,10 @@ export function ViewAsSwitcher({
     setUserId(target.id)
     setOpen(false)
     setQuery('')
+    // Land on the new persona's own dashboard — switching departments shouldn't
+    // strand them on the previous persona's screen (which they may not even have
+    // access to).
+    navigate(roleHomePath(target.role))
     message.success(`Now viewing as ${target.department}`)
   }
 
