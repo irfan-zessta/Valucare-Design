@@ -3,14 +3,16 @@
 //
 // Once the rate sheet is approved (status 'approved'), it is released to Sales:
 // a received rate-sheet version is pushed onto the shared case (quotation),
-// which is exactly what the Sales "Clarifications & rate sheets" tab reads. Both
-// the Actuarial Supervisor (release capability) AND the assigned Analyst can
-// release — either can send the approved package to Sales.
+// which is exactly what the Sales "Clarifications & rate sheets" tab reads. Only
+// the Actuarial Supervisor / FA (release capability) sends it to Sales — the
+// analyst's responsibility ends when they submit for approval. Corrections come
+// back to the analyst via Review & Approval; the handoff to Sales is the
+// supervisor's alone.
 //
 // After release, this area tracks what Sales does with it: still reviewing,
 // a version selected (proposal in progress), or returned for clarification. When
 // Sales returns the sheet, both the Supervisor and the assigned Analyst are
-// notified (see domain/notifications.ts) and can revise & re-release from here.
+// notified (see domain/notifications.ts); the Supervisor revises & re-releases.
 // ===========================================================================
 import { useState } from 'react'
 import { Button, Descriptions, Modal, Result, Typography } from 'antd'
@@ -39,10 +41,10 @@ export function ReleaseTracking({ c, patch, goArea, role, user }: ActuarialReque
   const released = a.status === 'released'
   const approved = a.status === 'approved'
 
-  // Who may release: a Supervisor/FA with the release capability, OR the analyst
-  // this request is assigned to. Either can send the approved package to Sales.
+  // Who may release: only a Supervisor / FA with the release capability. The
+  // analyst's job is done at submit — the handoff to Sales is the supervisor's.
   const isAssignedAnalyst = canActuarial(role, 'work') && a.assignedAnalystId === user.id
-  const canRelease = canActuarial(role, 'release') || isAssignedAnalyst
+  const canRelease = canActuarial(role, 'release')
 
   // ---- Nothing to release yet ---------------------------------------------
   if (!approved && !released) {
@@ -183,6 +185,15 @@ export function ReleaseTracking({ c, patch, goArea, role, user }: ActuarialReque
           <div className="app-form-floatbar__actions">
             <Button type="primary" icon={<SendOutlined />} onClick={onRelease}>Release to Sales</Button>
           </div>
+        </div>
+      )}
+
+      {/* Analyst's part is done — the Supervisor sends the approved sheet to Sales. */}
+      {approved && !canRelease && isAssignedAnalyst && (
+        <div className="app-form-floatbar">
+          <Typography.Text type="secondary" style={{ fontSize: 13 }}>
+            Approved — your part is done. A Supervisor / FA sends the rate sheet to Sales from here.
+          </Typography.Text>
         </div>
       )}
 
