@@ -36,6 +36,26 @@ import type { BusinessSource, Case, FranchiseAffiliate, ProductType } from '../.
 
 // --- Option lists (mirrored from the legacy franchise schema) ---------------
 const ACCOUNT_TYPE = ['CORPORATE/HMO', 'TPA/ASO']
+const NATURE_OF_BUSINESS = [
+  'Agriculture & farming',
+  'Business process outsourcing (BPO)',
+  'Construction & real estate',
+  'Education',
+  'Financial services & insurance',
+  'Freight & logistics',
+  'Government & public sector',
+  'Healthcare & pharmaceuticals',
+  'Hospitality & tourism',
+  'Information technology & software',
+  'Manufacturing',
+  'Mining & energy',
+  'Professional services',
+  'Retail & wholesale trade',
+  'Telecommunications',
+  'Transportation',
+  'Utilities',
+  'Other',
+]
 const VAT = ['20% VAT-able', 'Fully VAT-able', 'Non Vat', 'VAT exempt', 'VAT-able', 'Zero Rated']
 const CURRENT_COVERAGE = [
   { value: 'AA', label: 'None' },
@@ -582,7 +602,14 @@ export function CreateFranchise({ c }: { c: Case }) {
         </div>
         <div style={two}>
           <Form.Item label={reqLabel('Nature of Business')} validateStatus={statusOf('natureOfBusiness')} help={helpOf('natureOfBusiness')}>
-            <Input id="natureOfBusiness" value={f.natureOfBusiness} onChange={(e) => set('natureOfBusiness', e.target.value)} />
+            <Select
+              id="natureOfBusiness"
+              showSearch
+              placeholder="Select nature of business"
+              value={f.natureOfBusiness || undefined}
+              options={opts(NATURE_OF_BUSINESS)}
+              onChange={(v) => set('natureOfBusiness', v)}
+            />
           </Form.Item>
           <Form.Item label="Short Name">
             <Input id="shortName" value={f.shortName} onChange={(e) => set('shortName', e.target.value)} />
