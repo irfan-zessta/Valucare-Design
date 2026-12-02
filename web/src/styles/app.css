@@ -710,6 +710,9 @@ button.app-stepper__item {
 }
 .app-form-panel__head-extra {
   flex: none;
+  /* Pin to the far-right corner even when the header wraps the extra onto its
+     own line (where space-between alone would fall back to the left). */
+  margin-inline-start: auto;
 }
 
 .app-form-actions {
