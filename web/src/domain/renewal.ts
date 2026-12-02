@@ -385,6 +385,12 @@ export interface RenewalCase {
   setup: RenewalSetup
   contract: RenewalContractState
   activation?: RenewalActivation
+  /**
+   * Actuarial renewal working record. Hangs off the SAME shared renewal case —
+   * Actuarial never creates a new franchise/account. Populated once Sales reaches
+   * the quotation-request activity (rates.requested) and a supervisor picks it up.
+   */
+  actuarial?: import('./renewalActuarial').RenActuarialWork
   completed: boolean
   notRenewed: boolean
   documents: RenewalDocument[]

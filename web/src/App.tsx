@@ -26,6 +26,8 @@ import RenewalsDashboard from './routes/renewals/RenewalsDashboard'
 import RenewalWorkspace from './routes/renewals/RenewalWorkspace'
 import ActuarialDashboard from './routes/actuarial/ActuarialDashboard'
 import ActuarialRequestWorkspace from './routes/actuarial/ActuarialRequestWorkspace'
+import RenewalActuarialDashboard from './routes/actuarial/renewal/RenewalActuarialDashboard'
+import RenewalActuarialWorkspace from './routes/actuarial/renewal/RenewalActuarialWorkspace'
 import NewEnquiry from './routes/enquiries/NewEnquiry'
 import EnquiryDetail from './routes/enquiries/EnquiryDetail'
 import LeadDetail from './routes/leads/LeadDetail'
@@ -86,6 +88,10 @@ export default function App() {
                         <Route path="/actuarial" element={<RequireScreen screen="actuarial"><ActuarialDashboard /></RequireScreen>} />
                         <Route path="/actuarial/requests/:caseId" element={<RequireScreen screen="actuarial"><ActuarialRequestWorkspace /></RequireScreen>} />
                         <Route path="/actuarial/requests/:caseId/:area" element={<RequireScreen screen="actuarial"><ActuarialRequestWorkspace /></RequireScreen>} />
+                        {/* Actuarial — Corporate Renewal: dashboard + per-renewal request workspace. */}
+                        <Route path="/actuarial/renewals" element={<RequireScreen screen="actuarial"><RenewalActuarialDashboard /></RequireScreen>} />
+                        <Route path="/actuarial/renewals/:id" element={<RequireScreen screen="actuarial"><RenewalActuarialWorkspace /></RequireScreen>} />
+                        <Route path="/actuarial/renewals/:id/:area" element={<RequireScreen screen="actuarial"><RenewalActuarialWorkspace /></RequireScreen>} />
                         <Route path="/coming-soon/:slug" element={<ComingSoon />} />
                         {/* Per-department dashboards (Actuarial, MDA, Billing, …). */}
                         <Route path="/:deptId" element={<DepartmentPlaceholderDashboard />} />
