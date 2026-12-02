@@ -198,7 +198,7 @@ export function PricingRateSheet({ c, patch, goArea, role, user }: ActuarialRequ
                   </Button>
                 ) : (
                   <Button type="primary" icon={<FileAddOutlined />} disabled={result.errors > 0}
-                    onClick={onCreate}>
+                    onClick={() => { onCreate(); setSampleLoaded(true); setFullWorkbook(false) }}>
                     Add rate sheet
                   </Button>
                 )
