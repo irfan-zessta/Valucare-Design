@@ -266,6 +266,37 @@ export function actuarialInputs(c: Case): ActuarialInputs {
   return c.actuarial?.inputs ?? defaultActuarialInputs(c)
 }
 
+/**
+ * A fully-populated, coherent set of Inputs & Benefits for the "Load sample
+ * data" action — fills every field so the analyst (or a demo) has a complete,
+ * ready-to-price screen without typing. Reuses the plans carried from the Sales
+ * request when present; otherwise provides a standard three-tier plan set.
+ */
+export function sampleActuarialInputs(c: Case): ActuarialInputs {
+  const requestPlans = plansFromRateRequest(c)
+  const plans: BenefitPlanInput[] = requestPlans.length
+    ? requestPlans
+    : [
+        { id: 'plan-1', name: 'Plan A (Private)', roomBoard: 'Private — up to ₱4,000/day', mbl: 200000, dependentsAllowed: 3 },
+        { id: 'plan-2', name: 'Plan B (Semi-private)', roomBoard: 'Semi-private — up to ₱2,500/day', mbl: 150000, dependentsAllowed: 3 },
+        { id: 'plan-3', name: 'Plan C (Ward)', roomBoard: 'Ward — up to ₱1,500/day', mbl: 100000, dependentsAllowed: 3 },
+      ]
+  return {
+    plans,
+    principals: c.franchise.estimatedPrincipals ?? 420,
+    dependents: c.franchise.estimatedDependents ?? 680,
+    averageAge: 34,
+    femaleRatio: 48,
+    priorExperience: 'none',
+    basisNotes:
+      'New business — no prior HMO experience. Manual rates built from the standard book, adjusted for the confirmed census and the requested room & board / MBL tiers.',
+    targetLossRatio: 80,
+    adminLoading: 10,
+    commission: 5,
+    contingency: 5,
+  }
+}
+
 // --- Sample data enrichment (explicit "Load sample data" action) ------------
 // Populates a coherent rate request on an EXISTING submitted case so Review
 // Request has real content to show. Never creates a new case/franchise. Safe to

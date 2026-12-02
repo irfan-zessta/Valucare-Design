@@ -11,12 +11,12 @@ import { useState } from 'react'
 import {
   App, Alert, Button, Descriptions, Divider, Input, InputNumber, Radio, Space, Table, Tag, Typography,
 } from 'antd'
-import { CheckCircleOutlined, DeleteOutlined, PlusOutlined, ReloadOutlined, SaveOutlined } from '@ant-design/icons'
+import { CheckCircleOutlined, DeleteOutlined, ExperimentOutlined, PlusOutlined, ReloadOutlined, SaveOutlined } from '@ant-design/icons'
 import { FormSection } from '../../../components/ui/FormSection'
 import { withEvent } from '../../../domain/caseHistory'
 import { canActuarial } from '../../../domain/access'
 import {
-  actuarialInputs, defaultActuarialInputs, ensureActuarial, plansFromRateRequest,
+  actuarialInputs, defaultActuarialInputs, ensureActuarial, plansFromRateRequest, sampleActuarialInputs,
 } from '../../../domain/actuarial'
 import { ACTUARIAL_AREA_LABELS, type BenefitPlanInput } from '../../../domain/types'
 import { formatDateTime } from '../../../lib/format'
@@ -58,6 +58,10 @@ export function InputsBenefits({ c, patch, goArea, role, user }: ActuarialReques
   const resetDefaults = () => {
     setDraft(defaultActuarialInputs(c))
     message.info('Reset to values seeded from the Sales request.')
+  }
+  const loadSampleData = () => {
+    setDraft(sampleActuarialInputs(c))
+    message.success('Sample inputs loaded — review, then save.')
   }
 
   // ---- Validation ----------------------------------------------------------
@@ -251,6 +255,7 @@ export function InputsBenefits({ c, patch, goArea, role, user }: ActuarialReques
         </Text>
         {!readOnly && (
           <div className="app-form-floatbar__actions">
+            <Button icon={<ExperimentOutlined />} onClick={loadSampleData}>Load sample data</Button>
             <Button icon={<SaveOutlined />} disabled={!canSave} onClick={save}>Save inputs</Button>
             <Button type="primary" icon={<CheckCircleOutlined />} disabled={!canSave} onClick={continueToPricing}>
               Continue to Pricing &amp; Rate Sheet ›
