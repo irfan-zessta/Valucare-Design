@@ -9,9 +9,11 @@
 // Submitting the draft advances the request to Review & Approval.
 // ===========================================================================
 import { useEffect, useState } from 'react'
-import { App, Alert, Button, Empty } from 'antd'
-import { CheckCircleOutlined, DatabaseOutlined, EyeOutlined, FileAddOutlined, SaveOutlined, SendOutlined, TableOutlined, UnorderedListOutlined } from '@ant-design/icons'
+import { App, Alert, Button, Empty, Upload } from 'antd'
+import { CheckCircleOutlined, ClearOutlined, DatabaseOutlined, EyeOutlined, FileAddOutlined, ImportOutlined, SaveOutlined, SendOutlined, TableOutlined, UnorderedListOutlined } from '@ant-design/icons'
 import { FormSection } from '../../../../components/ui/FormSection'
+import type { WorkbookSheet } from '../../../../components/spreadsheet/formula'
+import { parseWorkbookFile } from '../../../../components/spreadsheet/importXlsx'
 import { withEvent } from '../../../../domain/caseHistory'
 import { canActuarial } from '../../../../domain/access'
 import { actuarialInputs, ensureActuarial } from '../../../../domain/actuarial'
@@ -38,6 +40,28 @@ export function PricingRateSheet({ c, patch, goArea, role, user }: ActuarialRequ
   const [fullWorkbook, setFullWorkbook] = useState(true)
   // Full workbook starts blank; "Load sample data" (floating bar) brings in the model.
   const [sampleLoaded, setSampleLoaded] = useState(false)
+  // Sheets imported from an uploaded .xlsx/.csv (a rate sheet built in another
+  // app). When set, they take precedence over the sample/blank workbook.
+  const [imported, setImported] = useState<WorkbookSheet[] | null>(null)
+
+  // Parse an uploaded spreadsheet into the workbook model; `false` stops antd's
+  // default upload (we read the file locally, nothing is sent anywhere).
+  const importFile = (file: File) => {
+    parseWorkbookFile(file)
+      .then((sheets) => {
+        setImported(sheets)
+        setFullWorkbook(true)
+        message.success(`Imported “${file.name}” — review the fetched data, then build your rate sheet.`)
+      })
+      .catch(() => message.error('Could not read that file. Please upload a valid .xlsx or .csv spreadsheet.'))
+    return false
+  }
+  const clearImport = () => {
+    setImported(null)
+    message.info('Cleared the imported file — back to this request’s own workbook.')
+  }
+  const onImportedChange = (sheet: string, addr: string, raw: string) =>
+    setImported((cur) => cur && cur.map((s) => (s.name === sheet ? { ...s, cells: { ...s.cells, [addr]: raw } } : s)))
   const a = ensureActuarial(c)
   const pricing = ensurePricing(c)
   const result = computePricing(c)
@@ -147,15 +171,25 @@ export function PricingRateSheet({ c, patch, goArea, role, user }: ActuarialRequ
     <>
       {fullWorkbook ? (
         <>
-          <PricingWorkbookGrid {...stepProps} loaded={sampleLoaded} />
+          <PricingWorkbookGrid {...stepProps} loaded={sampleLoaded}
+            imported={imported} onImportedChange={onImportedChange} />
           <div className="app-form-floatbar">
-            <Button icon={<UnorderedListOutlined />} onClick={() => setFullWorkbook(false)}>
-              Back to guided view
-            </Button>
-            <Button type="text" icon={<DatabaseOutlined />} onClick={() => setSampleLoaded((v) => !v)}>
-              {sampleLoaded ? 'Clear sample data' : 'Load sample data'}
-            </Button>
+            {!imported && (
+              <Button type="text" icon={<DatabaseOutlined />} onClick={() => setSampleLoaded((v) => !v)}>
+                {sampleLoaded ? 'Clear sample data' : 'Load sample data'}
+              </Button>
+            )}
+            {!readOnly && (imported ? (
+              <Button type="text" icon={<ClearOutlined />} onClick={clearImport}>Clear import</Button>
+            ) : (
+              <Upload accept=".xlsx,.xls,.csv" showUploadList={false} beforeUpload={importFile}>
+                <Button type="text" icon={<ImportOutlined />}>Import .xlsx</Button>
+              </Upload>
+            ))}
             <div className="app-form-floatbar__actions">
+              <Button icon={<UnorderedListOutlined />} onClick={() => setFullWorkbook(false)}>
+                Back to guided view
+              </Button>
               {!readOnly && (
                 pricing.draft ? (
                   <Button type="primary" icon={<SendOutlined />} disabled={result.errors > 0}
