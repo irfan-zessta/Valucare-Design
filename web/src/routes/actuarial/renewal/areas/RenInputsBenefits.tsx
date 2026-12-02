@@ -25,6 +25,8 @@ import {
   blankRenActuarialWork, ensureRenActuarial, renLog,
 } from '../../../../domain/renewalActuarial'
 import { seedRenExperience } from '../../../../domain/renewalActuarialPricing'
+import { reportsReady } from '../../../../domain/renewal'
+import { RenewalExtractsBody } from '../../../renewals/shared'
 import type { RenActuarialProps } from '../shared'
 import { peso, pct } from '../pricing/renPricingShared'
 
@@ -121,6 +123,16 @@ export function RenInputsBenefits({ rn, patch, goArea, role, user }: RenActuaria
 
   return (
     <>
+      {/* Renewal data extracts — the source experience pulled from MDA, Claims
+          and CCD. Same figures Sales sees on the renewal record; read-only here. */}
+      {reportsReady(rn) && (
+        <FormSection wide title="Renewal data extracts"
+          description="The Member Data, claims and CCD extracts pulled from MDA, Claims and CCD — the experience this renewal quotation is priced on. Received with the request; no manual spreadsheet assembly."
+          extra={<Tag color="green" icon={<CheckCircleOutlined />}>All extracts received</Tag>}>
+          <RenewalExtractsBody rn={rn} />
+        </FormSection>
+      )}
+
       {/* A · Current membership & plans */}
       <FormSection wide title="Current membership & plans"
         description="Principals and dependents shown separately, with the carried-forward plans and demographics. Member Data is used throughout.">

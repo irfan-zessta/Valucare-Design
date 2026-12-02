@@ -7,7 +7,7 @@
 // are in, the next action is Prepare renewal proposal.
 // ===========================================================================
 import { useState } from 'react'
-import { App, Button, Descriptions, Empty, Modal, Space, Table, Tag, Tooltip, Typography } from 'antd'
+import { App, Button, Descriptions, Empty, Modal, Space, Tag, Tooltip, Typography } from 'antd'
 import { CheckCircleOutlined, CloudDownloadOutlined, DownloadOutlined, EyeOutlined, FileTextOutlined, RollbackOutlined, SendOutlined } from '@ant-design/icons'
 import { FormSection } from '../../../components/ui/FormSection'
 import { FormActions } from '../../../components/ui/FormActions'
@@ -19,7 +19,7 @@ import {
   reportsReady,
   type RateResponse, type RenewalCase,
 } from '../../../domain/renewal'
-import { MiniChart, SimNote, StatCard, StatCards, UtilBar, downloadDoc, type DocKind, type RenewalPhaseProps } from '../shared'
+import { RenewalExtractsBody, SimNote, downloadDoc, type DocKind, type RenewalPhaseProps } from '../shared'
 import { ProposalRateSchedule, sampleRateSchedule } from '../../workareas/ProposalRateSchedule'
 
 const RENEWAL_REPORTS: { kind: DocKind; label: string }[] = [
@@ -33,7 +33,6 @@ const { Text, Title } = Typography
 export function RenewalReview({ rn, patch, goPhase, preview }: RenewalPhaseProps) {
   const { message } = App.useApp()
   const postRemark = useRemarkComment()
-  const r = rn.reports
   const rr = rn.rates.response
 
   const ready = reportsReady(rn)
@@ -85,40 +84,7 @@ export function RenewalReview({ rn, patch, goPhase, preview }: RenewalPhaseProps
         extra={ready ? <Tag color="green" icon={<CheckCircleOutlined />}>All extracts received</Tag> : undefined}>
         {ready ? (
           <>
-            <SimNote>Figures are fictional aggregates for the mock. Member identities are masked; no personal or medical information is shown.</SimNote>
-            <StatCards>
-              <StatCard label="Billed claims (actual)" value={formatPeso(r.claimsBilled!)} sub="Settled and billed" />
-              <StatCard label="CCD estimated availments" value={formatPeso(r.ccdEstimate!)} sub={`Includes ${formatPeso(r.ccdUnbilled!)} unbilled — estimate, not settled`} />
-              <StatCard label="Premium" value={formatPeso(r.premium!)} sub="Current contract year" />
-            </StatCards>
-            <Text type="secondary" style={{ display: 'block', fontSize: 13, marginTop: 8 }}>
-              <b>Read estimates carefully.</b> CCD estimated availments are shown separately from billed claims so an estimate is never mistaken for a settled amount. A small reconciliation difference is expected and is informational only — it does not block the renewal.
-            </Text>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 24, marginTop: 16 }}>
-              <div>
-                <Text strong style={{ fontSize: 12 }}>Utilization — principals vs dependents</Text>
-                <div className="rnw-util" style={{ marginTop: 8 }}>
-                  <div className="rnw-util-row"><span>Principal</span><UtilBar frac={r.principalUtil!} /><span>{Math.round(r.principalUtil! * 100)}%</span></div>
-                  <div className="rnw-util-row"><span>Dependent</span><UtilBar frac={r.dependentUtil!} /><span>{Math.round(r.dependentUtil! * 100)}%</span></div>
-                </div>
-              </div>
-              <div>
-                <Text strong style={{ fontSize: 12 }}>Monthly utilization (indexed)</Text>
-                <MiniChart vals={r.monthly!} />
-              </div>
-            </div>
-            <div style={{ marginTop: 16 }}>
-              <Text strong style={{ fontSize: 12 }}>Top illness groups (fictional aggregate)</Text>
-              <Table size="small" pagination={false} style={{ marginTop: 8 }}
-                rowKey={(row) => row[0]} dataSource={r.topIllness!}
-                columns={[
-                  { title: 'Illness group', key: 'g', render: (_, row) => row[0] },
-                  { title: 'Share of claims', key: 'p', align: 'right', render: (_, row) => `${row[1]}%` },
-                ]} />
-            </div>
-            <Text type="secondary" style={{ display: 'block', fontSize: 12, marginTop: 12 }}>
-              <b>Data cut-off:</b> {formatDate(r.cutoff)}. <b>Analyst comment:</b> {r.analyst}
-            </Text>
+            <RenewalExtractsBody rn={rn} />
             <FormActions note="Masked reports are client-safe for previews and exports; the pre-actuarial summary is internal pricing input only.">
               {RENEWAL_REPORTS.map((rep) => (
                 <Space.Compact key={rep.kind}>
