@@ -71,6 +71,29 @@ export interface RenDecking {
   comments?: string
 }
 
+/** A requested renewal benefit the analyst captures in Inputs & Benefits:
+    the current coverage, what is requested at renewal, the change, and how
+    Pricing should treat it. Carried forward by default; the analyst may add,
+    edit or remove rows (e.g. a requested enhancement). */
+export interface RenBenefitInput {
+  id: string
+  benefit: string
+  current: string
+  renewal: string
+  change: 'Unchanged' | 'Enhanced' | 'Reduced' | 'Added' | 'Removed'
+  treatment: string
+}
+
+/** The analyst-captured inputs for a renewal quotation: the requested benefit
+    set plus basis notes. Experience figures live on `pricing.experience` (the
+    same record Pricing reads) so there is one source of truth. */
+export interface RenInputs {
+  benefits: RenBenefitInput[]
+  basisNotes?: string
+  completedAt?: string
+  completedBy?: string
+}
+
 /** The input-pack checklist the analyst validates in Review Request. */
 export interface RenInputPackItem {
   key: string
@@ -96,6 +119,8 @@ export interface RenActuarialWork {
   receivedAt?: string
   startedReviewAt?: string
   assessment?: { decision?: 'complete' | 'needs-clarification'; notes?: string; by?: string; at?: string }
+  /** Analyst-captured inputs & benefits (Work Area 2). */
+  inputs?: RenInputs
   /** Supervisor decking (readiness review). */
   decking?: RenDecking
   /** Pricing & Rate Sheet working state. */
@@ -275,6 +300,31 @@ export function renInputPack(rn: RenewalCase): RenInputPackItem[] {
     { key: 'commission', label: 'Commission information', source: 'Account (carried forward)', period, asOf: rn.currentContract.from, version: 'v1', ready: true },
     { key: 'experience', label: 'Available prior-year experience', source: 'Actuarial archive', period: 'Prior policy year', asOf: rn.currentContract.from, version: 'v1', ready: true },
   ]
+}
+
+// --- Inputs & Benefits ------------------------------------------------------
+let renBenefitSeq = 0
+export function newRenBenefitId(): string {
+  return `renben-${Date.now()}-${renBenefitSeq++}`
+}
+
+/** The carried-forward benefit set, seeded from the account. The analyst then
+    adds the requested renewal changes (e.g. an enhancement option). */
+export function defaultRenBenefits(rn: RenewalCase): RenBenefitInput[] {
+  const peso = (n: number) => `₱${(n || 0).toLocaleString()}`
+  const room = rn.planCodes[0]?.room ?? 'Per plan'
+  return [
+    { id: newRenBenefitId(), benefit: 'Room & board', current: room, renewal: room, change: 'Unchanged', treatment: 'Carried forward — in reference rate' },
+    { id: newRenBenefitId(), benefit: 'Maximum Benefit Limit', current: peso(rn.mbl), renewal: peso(rn.mbl), change: 'Unchanged', treatment: 'Carried forward' },
+    { id: newRenBenefitId(), benefit: 'Outpatient consultations', current: 'Covered', renewal: 'Covered', change: 'Unchanged', treatment: 'Carried forward' },
+    { id: newRenBenefitId(), benefit: 'Annual physical exam (APE)', current: 'Covered', renewal: 'Covered', change: 'Unchanged', treatment: 'Costed separately (not in net claims)' },
+    { id: newRenBenefitId(), benefit: 'Emergency care', current: 'Up to MBL', renewal: 'Up to MBL', change: 'Unchanged', treatment: 'Carried forward' },
+  ]
+}
+
+/** The persisted inputs, or a seeded default set (never mutates the case). */
+export function ensureRenInputs(rn: RenewalCase): RenInputs {
+  return rn.actuarial?.inputs ?? { benefits: defaultRenBenefits(rn) }
 }
 
 // --- Release to Sales -------------------------------------------------------

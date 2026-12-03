@@ -1,30 +1,42 @@
 // ===========================================================================
 // Renewal Work Area 2 — Inputs & Benefits.
 //
-// Renewal-specific sections built on the carried-forward account + loaded
-// experience:
-//   A. Current membership & plans (principals/dependents separately, affiliates,
-//      plan/room/MBL, current rate & mode, headcount, demographics, over-age flag)
-//   B. Current benefits vs requested renewal benefits (change + pricing treatment)
-//   C. Experience & premium validation (net claims / CCD / APE / prior year;
-//      billed vs collected vs estimated; Principal / Dependent / Combined views)
-//   D. Claims-vs-CCD reconciliation (never summed; APE kept separate)
+// The analyst turns the carried-forward account + loaded experience into the
+// structured renewal inputs that feed Pricing & Rate Sheet. Sections:
+//   A. Current membership & plans (carried forward, read-only — Actuarial does
+//      not re-key member counts on a renewal).
+//   B. Current benefits vs requested renewal benefits — EDITABLE: the analyst
+//      adds / edits / removes the requested renewal benefits (incl. enhancement
+//      options) and the pricing treatment for each.
+//   C. Experience & premium validation — EDITABLE: the analyst validates and, if
+//      needed, corrects the premium / net claims / CCD figures, the claims basis
+//      and the historical-weighting choice. These write through to the shared
+//      pricing experience so Pricing is built on exactly what is validated here.
+//   D. Claims-vs-CCD reconciliation (derived from the validated figures above;
+//      never summed, APE kept separate).
 //   E. Supervisor decking — a readiness review BEFORE pricing, distinct from the
 //      later quotation approvals.
 // ===========================================================================
 import { useState, type ReactNode } from 'react'
 import {
-  App, Alert, Button, Descriptions, Modal, Segmented, Table, Tag, Typography,
+  App, Alert, Button, Checkbox, Descriptions, Input, InputNumber, Modal,
+  Segmented, Select, Space, Table, Tag, Typography,
 } from 'antd'
-import { CheckCircleOutlined, RollbackOutlined, SendOutlined } from '@ant-design/icons'
+import {
+  CheckCircleOutlined, DeleteOutlined, PlusOutlined, ReloadOutlined,
+  RollbackOutlined, SaveOutlined, SendOutlined,
+} from '@ant-design/icons'
 import { FormSection } from '../../../../components/ui/FormSection'
 import { RemarksField } from '../../../../components/comments/RemarksField'
 import { canActuarial, roleLabel } from '../../../../domain/access'
-import { formatDate } from '../../../../lib/format'
+import { formatDate, formatDateTime } from '../../../../lib/format'
 import {
-  blankRenActuarialWork, ensureRenActuarial, renLog,
+  blankRenActuarialWork, defaultRenBenefits, ensureRenActuarial, ensureRenInputs,
+  newRenBenefitId, renLog, type RenBenefitInput,
 } from '../../../../domain/renewalActuarial'
-import { seedRenExperience } from '../../../../domain/renewalActuarialPricing'
+import {
+  ensureRenPricing, seedRenExperience, type RenExperience,
+} from '../../../../domain/renewalActuarialPricing'
 import { reportsReady } from '../../../../domain/renewal'
 import { RenewalExtractsBody } from '../../../renewals/shared'
 import type { RenActuarialProps } from '../shared'
@@ -33,23 +45,22 @@ import { peso, pct } from '../pricing/renPricingShared'
 const { Text } = Typography
 const now = () => new Date().toISOString()
 
-interface BenefitRow {
-  key: string
-  benefit: string
-  current: string
-  renewal: string
-  change: string
-  treatment: string
-}
+const CHANGE_OPTIONS: RenBenefitInput['change'][] = ['Unchanged', 'Enhanced', 'Reduced', 'Added', 'Removed']
 
 export function RenInputsBenefits({ rn, patch, goArea, role, user }: RenActuarialProps) {
   const { message } = App.useApp()
   const a = ensureRenActuarial(rn)
-  const e = rn.actuarial?.pricing?.experience ?? seedRenExperience(rn)
 
   const mine = rn.actuarial?.assignedAnalystId === user.id
   const canWork = canActuarial(role, 'work') && mine
+  const readOnly = !canWork
   const canDeck = canActuarial(role, 'assign') // Supervisor owns decking
+
+  // Local, editable drafts (persisted record, else seeded defaults).
+  const [benefits, setBenefits] = useState<RenBenefitInput[]>(() => ensureRenInputs(rn).benefits)
+  const [basisNotes, setBasisNotes] = useState<string>(() => ensureRenInputs(rn).basisNotes ?? '')
+  const [exp, setExp] = useState<RenExperience>(() => rn.actuarial?.pricing?.experience ?? seedRenExperience(rn))
+  const saved = rn.actuarial?.inputs
 
   const [memberView, setMemberView] = useState<'Principal' | 'Dependent' | 'Combined'>('Combined')
   const [returning, setReturning] = useState(false)
@@ -57,15 +68,74 @@ export function RenInputsBenefits({ rn, patch, goArea, role, user }: RenActuaria
 
   const decking = a.decking
   const inDecking = a.status === 'decking'
+  // Inputs lock once the pack is with the Supervisor or cleared for pricing.
+  const locked = readOnly || inDecking || decking?.status === 'cleared'
 
-  // ---- Over-age / exceptional population (illustrative, deterministic) ------
-  const overAge = Math.round(rn.members.principal * 0.04)
+  // ---- Benefit-table editing ----------------------------------------------
+  const setBenefit = (id: string, p: Partial<RenBenefitInput>) =>
+    setBenefits((rows) => rows.map((r) => (r.id === id ? { ...r, ...p } : r)))
+  const addBenefit = () =>
+    setBenefits((rows) => [...rows, { id: newRenBenefitId(), benefit: '', current: '', renewal: '', change: 'Added', treatment: '' }])
+  const removeBenefit = (id: string) =>
+    setBenefits((rows) => rows.filter((r) => r.id !== id))
+  const resetBenefits = () => {
+    setBenefits(defaultRenBenefits(rn))
+    message.info('Reset to the carried-forward benefits.')
+  }
+  const loadRequestedEnhancement = () => {
+    setBenefits((rows) => [
+      ...rows,
+      { id: newRenBenefitId(), benefit: 'Dental (requested)', current: 'Not covered', renewal: '₱12,000 benefit', change: 'Added', treatment: 'Incremental cost — enhancement option only' },
+    ])
+    message.success('Added a requested enhancement row — edit as needed.')
+  }
+
+  // ---- Experience editing --------------------------------------------------
+  const setExpField = (p: Partial<RenExperience>) => setExp((e) => ({ ...e, ...p }))
+  const resetExperience = () => {
+    setExp(seedRenExperience(rn))
+    message.info('Reset experience to the loaded extracts.')
+  }
+
+  // ---- Validation ----------------------------------------------------------
+  const benefitErrors = benefits.some((b) => !b.benefit.trim())
+  const noBenefits = benefits.length === 0
+  const expErrors = !exp.premium || exp.netClaims < 0 || exp.ccd < 0
+  const canSave = canWork && !locked && !noBenefits && !benefitErrors && !expErrors
+
+  // ---- Persistence ---------------------------------------------------------
+  function persistInputs(d: typeof rn) {
+    const cur = d.actuarial ?? blankRenActuarialWork(d)
+    d.actuarial = {
+      ...cur,
+      inputs: { benefits, basisNotes, completedAt: saved?.completedAt, completedBy: saved?.completedBy },
+      // Write the validated experience through to the shared pricing record so
+      // Pricing is built on exactly these figures.
+      pricing: { ...ensureRenPricing(d), experience: exp },
+    }
+  }
+
+  function save() {
+    if (!canSave) return
+    patch((d) => {
+      persistInputs(d)
+      renLog(d, 'Analyst saved the renewal inputs & benefits.')
+    })
+    message.success('Inputs & benefits saved.')
+  }
 
   // ---- Decking actions -----------------------------------------------------
   function submitForDecking() {
+    if (!canSave) { message.error('Resolve the highlighted inputs before submitting.'); return }
     patch((d) => {
+      persistInputs(d)
       const cur = d.actuarial ?? blankRenActuarialWork(d)
-      d.actuarial = { ...cur, status: 'decking', decking: { status: 'pending' } }
+      d.actuarial = {
+        ...cur,
+        inputs: { ...cur.inputs!, completedAt: now(), completedBy: user.name },
+        status: 'decking',
+        decking: { status: 'pending' },
+      }
       renLog(d, 'Analyst submitted the validated input pack for Supervisor decking.')
     })
     message.success('Input pack submitted for Supervisor decking.')
@@ -106,23 +176,29 @@ export function RenInputsBenefits({ rn, patch, goArea, role, user }: RenActuaria
     message.warning('Input pack returned to the analyst.')
   }
 
-  // ---- Section data --------------------------------------------------------
-  const benefits: BenefitRow[] = [
-    { key: 'rb', benefit: 'Room & board', current: rn.planCodes[0]?.room ?? 'Per plan', renewal: rn.planCodes[0]?.room ?? 'Per plan', change: 'Unchanged', treatment: 'Carried forward — in reference rate' },
-    { key: 'mbl', benefit: 'Maximum Benefit Limit', current: peso(rn.mbl), renewal: peso(rn.mbl), change: 'Unchanged', treatment: 'Carried forward' },
-    { key: 'op', benefit: 'Outpatient consultations', current: 'Covered', renewal: 'Covered', change: 'Unchanged', treatment: 'Carried forward' },
-    { key: 'ape', benefit: 'Annual physical exam (APE)', current: 'Covered', renewal: 'Covered', change: 'Unchanged', treatment: 'Costed separately (not in net claims)' },
-    { key: 'em', benefit: 'Emergency care', current: 'Up to MBL', renewal: 'Up to MBL', change: 'Unchanged', treatment: 'Carried forward' },
-    { key: 'dental', benefit: 'Dental (requested)', current: 'Not covered', renewal: '₱12,000 benefit', change: 'Added (option)', treatment: 'Incremental cost — enhancement option only' },
-  ]
-
-  const util = memberView === 'Principal' ? e.principalUtil : memberView === 'Dependent' ? e.dependentUtil : (e.principalUtil + e.dependentUtil) / 2
-  const claimsTotal = e.observedDays ? Math.round(e.netClaims * ((e.observedDays + e.remainingDays) / e.observedDays)) : e.netClaims
-  const reconDiff = claimsTotal - e.ccd
+  // ---- Derived (from the editable experience) ------------------------------
+  const overAge = Math.round(rn.members.principal * 0.04)
+  const util = memberView === 'Principal' ? exp.principalUtil : memberView === 'Dependent' ? exp.dependentUtil : (exp.principalUtil + exp.dependentUtil) / 2
+  const claimsTotal = exp.observedDays ? Math.round(exp.netClaims * ((exp.observedDays + exp.remainingDays) / exp.observedDays)) : exp.netClaims
+  const reconDiff = claimsTotal - exp.ccd
   const apeTotal = 350 * (rn.members.principal + rn.members.dependent)
+
+  // A compact editable peso field used in the experience grid.
+  const pesoInput = (value: number, onChange: (v: number) => void, status?: 'error') => (
+    <InputNumber<number> value={value} min={0} style={{ width: '100%' }} disabled={locked} status={status}
+      formatter={(val) => `₱ ${val}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
+      parser={(val) => Number((val ?? '').replace(/[₱\s,]/g, '')) || 0}
+      onChange={(v) => onChange(v ?? 0)} />
+  )
 
   return (
     <>
+      {saved?.completedAt && (
+        <Alert type="success" showIcon style={{ marginBottom: 16 }}
+          message={`Inputs completed by ${saved.completedBy ?? '—'} · ${formatDateTime(saved.completedAt)}`}
+          description="These inputs feed Pricing & Rate Sheet. You can refine them and save again." />
+      )}
+
       {/* Renewal data extracts — the source experience pulled from MDA, Claims
           and CCD. Same figures Sales sees on the renewal record; read-only here. */}
       {reportsReady(rn) && (
@@ -133,9 +209,9 @@ export function RenInputsBenefits({ rn, patch, goArea, role, user }: RenActuaria
         </FormSection>
       )}
 
-      {/* A · Current membership & plans */}
+      {/* A · Current membership & plans (carried forward, read-only) */}
       <FormSection wide title="Current membership & plans"
-        description="Principals and dependents shown separately, with the carried-forward plans and demographics. Member Data is used throughout.">
+        description="Principals and dependents shown separately, with the carried-forward plans and demographics. Carried forward from the account — not re-keyed on a renewal.">
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12, marginBottom: 12 }}>
           <Stat label="Principals" value={rn.members.principal.toLocaleString()} />
           <Stat label="Dependents" value={rn.members.dependent.toLocaleString()} />
@@ -163,47 +239,125 @@ export function RenInputsBenefits({ rn, patch, goArea, role, user }: RenActuaria
         )}
       </FormSection>
 
-      {/* B · Current vs requested benefits */}
+      {/* B · Current vs requested benefits (EDITABLE) */}
       <FormSection wide title="Current benefits vs requested renewal benefits"
-        description="Unchanged benefits are carried forward; only incremental enhancements are costed. A status-quo option keeps the package unchanged — its renewal rates may still change.">
-        <Table<BenefitRow> size="small" pagination={false} rowKey="key" dataSource={benefits}
-          columns={[
-            { title: 'Benefit', dataIndex: 'benefit' },
-            { title: 'Current coverage', dataIndex: 'current', width: 170 },
-            { title: 'Requested renewal', dataIndex: 'renewal', width: 170 },
-            { title: 'Change', dataIndex: 'change', width: 130, render: (v: string) => <Tag color={v.startsWith('Unchanged') ? 'default' : 'blue'}>{v}</Tag> },
-            { title: 'Pricing treatment', dataIndex: 'treatment' },
-          ]} />
+        description="Carried-forward benefits are seeded for you. Add, edit or remove the requested renewal benefits and set how Pricing should treat each. A status-quo option keeps the package unchanged — its renewal rates may still change."
+        extra={
+          !locked && (
+            <Space>
+              <Button size="small" icon={<ReloadOutlined />} onClick={resetBenefits}>Reset to carried-forward</Button>
+              <Button size="small" icon={<PlusOutlined />} onClick={loadRequestedEnhancement}>Add enhancement</Button>
+              <Button size="small" type="primary" icon={<PlusOutlined />} onClick={addBenefit}>Add benefit</Button>
+            </Space>
+          )
+        }>
+        {noBenefits ? (
+          <Alert type="warning" showIcon message="No benefits defined yet"
+            description={locked ? 'The analyst has not defined the renewal benefits.' : 'Add a benefit, or reset to the carried-forward set to get started.'} />
+        ) : (
+          <Table<RenBenefitInput> size="small" pagination={false} rowKey="id" dataSource={benefits}
+            columns={[
+              {
+                title: 'Benefit', dataIndex: 'benefit',
+                render: (v: string, r) => locked ? (v || '—') : (
+                  <Input value={v} placeholder="e.g. Dental" status={!v.trim() ? 'error' : undefined}
+                    onChange={(e) => setBenefit(r.id, { benefit: e.target.value })} />
+                ),
+              },
+              {
+                title: 'Current coverage', dataIndex: 'current', width: 190,
+                render: (v: string, r) => locked ? (v || '—') : (
+                  <Input value={v} placeholder="e.g. Not covered" onChange={(e) => setBenefit(r.id, { current: e.target.value })} />
+                ),
+              },
+              {
+                title: 'Requested renewal', dataIndex: 'renewal', width: 190,
+                render: (v: string, r) => locked ? (v || '—') : (
+                  <Input value={v} placeholder="e.g. ₱12,000 benefit" onChange={(e) => setBenefit(r.id, { renewal: e.target.value })} />
+                ),
+              },
+              {
+                title: 'Change', dataIndex: 'change', width: 140,
+                render: (v: RenBenefitInput['change'], r) => locked
+                  ? <Tag color={v === 'Unchanged' ? 'default' : 'blue'}>{v}</Tag>
+                  : (
+                    <Select<RenBenefitInput['change']> value={v} style={{ width: '100%' }}
+                      options={CHANGE_OPTIONS.map((o) => ({ value: o, label: o }))}
+                      onChange={(val) => setBenefit(r.id, { change: val })} />
+                  ),
+              },
+              {
+                title: 'Pricing treatment', dataIndex: 'treatment',
+                render: (v: string, r) => locked ? (v || '—') : (
+                  <Input value={v} placeholder="e.g. Carried forward" onChange={(e) => setBenefit(r.id, { treatment: e.target.value })} />
+                ),
+              },
+              ...(locked ? [] : [{
+                title: '', width: 48,
+                render: (_: unknown, r: RenBenefitInput) => (
+                  <Button type="text" size="small" danger icon={<DeleteOutlined />}
+                    aria-label="Remove benefit" onClick={() => removeBenefit(r.id)} />
+                ),
+              }]),
+            ]} />
+        )}
       </FormSection>
 
-      {/* C · Experience & premium validation */}
+      {/* C · Experience & premium validation (EDITABLE) */}
       <FormSection wide title="Experience & premium validation"
-        description="Current policy-year experience. Billed, collected and estimated figures are kept distinct; the analyst selects the pricing basis.">
+        description="Validate the current policy-year experience. Correct any figure if the extracts need adjusting — these values feed Pricing directly. Billed, collected and estimated figures are kept distinct."
+        extra={!locked && <Button size="small" icon={<ReloadOutlined />} onClick={resetExperience}>Reset to extracts</Button>}>
         <Segmented value={memberView} onChange={(v) => setMemberView(v as typeof memberView)}
           options={['Principal', 'Dependent', 'Combined']} style={{ marginBottom: 12 }} />
         <Descriptions size="small" column={{ xs: 1, sm: 2 }} bordered
           items={[
-            { key: 'claims', label: 'Current-year net claims (billed)', children: peso(e.netClaims) },
-            { key: 'prem', label: 'Validated premium (collected)', children: peso(e.premium) },
-            { key: 'ccd', label: 'CCD availments (estimated)', children: `${peso(e.ccd)}${e.ccdUnbilled ? ` · incl. ${peso(e.ccdUnbilled)} unbilled` : ''}` },
+            { key: 'claims', label: 'Current-year net claims (billed)', children: locked ? peso(exp.netClaims) : pesoInput(exp.netClaims, (v) => setExpField({ netClaims: v })) },
+            { key: 'prem', label: 'Validated premium (collected)', children: locked ? peso(exp.premium) : pesoInput(exp.premium, (v) => setExpField({ premium: v }), !exp.premium ? 'error' : undefined) },
+            { key: 'ccd', label: 'CCD availments (estimated)', children: locked ? `${peso(exp.ccd)}${exp.ccdUnbilled ? ` · incl. ${peso(exp.ccdUnbilled)} unbilled` : ''}` : pesoInput(exp.ccd, (v) => setExpField({ ccd: v })) },
             { key: 'ape', label: 'APE utilization (separate)', children: peso(apeTotal) },
             { key: 'lr', label: `Loss ratio (${memberView.toLowerCase()})`, children: pct(util) },
-            { key: 'prior', label: 'Prior policy-year experience', children: `Loss ratio ${pct(e.priorYearLossRatio)} (available for weighting in Pricing)` },
+            {
+              key: 'prior', label: 'Prior policy-year loss ratio',
+              children: locked
+                ? `${pct(exp.priorYearLossRatio)}${exp.useHistorical ? ' · weighted in Pricing' : ' · available for weighting'}`
+                : (
+                  <Space>
+                    <InputNumber<number> value={+(exp.priorYearLossRatio * 100).toFixed(1)} min={0} max={500} suffix="%"
+                      style={{ width: 110 }} onChange={(v) => setExpField({ priorYearLossRatio: (v ?? 0) / 100 })} />
+                    <Checkbox checked={exp.useHistorical} onChange={(e) => setExpField({ useHistorical: e.target.checked })}>Weight in Pricing</Checkbox>
+                  </Space>
+                ),
+            },
             { key: 'commission', label: 'Commission', children: rn.channel === 'Direct' ? 'Direct — none' : `${rn.channel} · ${rn.intermediary}` },
-            { key: 'basis', label: 'Selected claims basis', children: `${e.claimsBasis === 'net' ? 'Net (billed) claims' : 'Incurred claims'} — chosen because it reflects settled cost` },
+            {
+              key: 'basis', label: 'Selected claims basis',
+              children: locked
+                ? `${exp.claimsBasis === 'net' ? 'Net (billed) claims' : 'Incurred claims'} — chosen because it reflects settled cost`
+                : (
+                  <Select<RenExperience['claimsBasis']> value={exp.claimsBasis} style={{ width: 220 }}
+                    options={[{ value: 'net', label: 'Net (billed) claims' }, { value: 'incurred', label: 'Incurred claims' }]}
+                    onChange={(val) => setExpField({ claimsBasis: val })} />
+                ),
+            },
           ]} />
         <Text type="secondary" style={{ display: 'block', marginTop: 8, fontSize: 12 }}>
           Estimated figures (CCD) are shown separately from billed claims so an estimate is never mistaken for a settled amount. APE is kept separately identifiable and is not folded into net claims.
         </Text>
+        <div style={{ marginTop: 16 }}>
+          <div style={{ marginBottom: 4 }}><Text strong style={{ fontSize: 13 }}>Basis notes</Text></div>
+          <Input.TextArea rows={2} value={basisNotes} disabled={locked}
+            placeholder="Assumptions, adjustments, or notes on how these inputs were validated."
+            onChange={(e) => setBasisNotes(e.target.value)} />
+        </div>
       </FormSection>
 
-      {/* D · Claims vs CCD reconciliation */}
+      {/* D · Claims vs CCD reconciliation (derived) */}
       <FormSection wide title="Claims-versus-CCD reconciliation"
         description="Claims and CCD are compared, never summed as independent expenses.">
         <Descriptions size="small" column={{ xs: 1, sm: 2 }} bordered
           items={[
             { key: 'ct', label: 'Net claims total (annualized)', children: peso(claimsTotal) },
-            { key: 'cc', label: 'CCD total (estimate)', children: peso(e.ccd) },
+            { key: 'cc', label: 'CCD total (estimate)', children: peso(exp.ccd) },
             { key: 'diff', label: 'Difference (claims − CCD)', children: <Text type={reconDiff >= 0 ? undefined : 'danger'}>{peso(reconDiff)}</Text> },
             { key: 'basis', label: 'Comparison basis & period', children: `Billed claims vs estimated CCD · ${formatDate(rn.currentContract.from)} – ${formatDate(rn.currentContract.to)}` },
           ]} />
@@ -234,13 +388,16 @@ export function RenInputsBenefits({ rn, patch, goArea, role, user }: RenActuaria
       <div className="app-form-floatbar">
         <Text type="secondary">
           {canDeck && inDecking ? 'Review the input pack and clear it for pricing, or return it.'
-            : canWork ? 'Validate the input pack, then submit it for Supervisor decking.'
+            : canWork ? 'Add the inputs & benefits, save, then submit the pack for Supervisor decking.'
               : 'Read-only — you’re not the assigned analyst or the Supervisor.'}
         </Text>
         <div className="app-form-floatbar__actions">
           <Button onClick={() => goArea('review')}>Back to Review Request</Button>
+          {canWork && !locked && (
+            <Button icon={<SaveOutlined />} disabled={!canSave} onClick={save}>Save inputs</Button>
+          )}
           {canWork && !inDecking && (decking?.status !== 'cleared') && (
-            <Button type="primary" icon={<SendOutlined />} onClick={submitForDecking}>Submit for decking ›</Button>
+            <Button type="primary" icon={<SendOutlined />} disabled={!canSave} onClick={submitForDecking}>Submit for decking ›</Button>
           )}
           {canWork && decking?.status === 'cleared' && (
             <Button type="primary" icon={<CheckCircleOutlined />} onClick={() => goArea('pricing')}>Continue to Pricing ›</Button>
