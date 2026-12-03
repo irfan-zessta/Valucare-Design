@@ -113,10 +113,17 @@ export function isRenActuarialRequest(rn: RenewalCase): boolean {
   return !!rn.actuarial || rn.rates.requested || !!rn.rates.response
 }
 
-/** Derived status — prefer the explicit record, else read the shared rate state. */
+/**
+ * Derived status — owned by the Actuarial record. A renewal is only "released"
+ * once THIS desk releases it (an Actuarial record exists and says so). A Sales
+ * rate response (`rn.rates.response`) is NOT an Actuarial release: seeded demo
+ * renewals and "Load sample Actuarial rate sheet" both populate it without the
+ * Actuarial workflow ever running, so treating it as released marked unworked
+ * requests "Completed" and opened them in a contradictory Released + Unassigned
+ * state. Until Actuarial picks the request up, it is simply unassigned.
+ */
 export function renActuarialStatus(rn: RenewalCase): RenActuarialStatus {
   if (rn.actuarial) return rn.actuarial.status
-  if (rn.rates.response) return 'released'
   return 'unassigned'
 }
 
