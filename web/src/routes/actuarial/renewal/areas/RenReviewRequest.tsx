@@ -235,6 +235,9 @@ export function RenReviewRequest({ rn, patch, goArea, role, user }: RenActuarial
               : 'Validate the input pack, then continue to Inputs & Benefits.'}
         </Text>
         <div className="app-form-floatbar__actions">
+          {canClarify && (a.status === 'in-review' || a.status === 'assigned') && (
+            <Button icon={<QuestionCircleOutlined />} onClick={() => setClarifyOpen(true)}>Request clarification</Button>
+          )}
           {canAssign && (a.status === 'unassigned' || a.status === 'assigned') && (
             <Space.Compact>
               <Select placeholder="Select analyst" style={{ width: 180 }} value={assignId} onChange={setAssignId}
@@ -243,9 +246,6 @@ export function RenReviewRequest({ rn, patch, goArea, role, user }: RenActuarial
                 {a.status === 'unassigned' ? 'Assign' : 'Reassign'}
               </Button>
             </Space.Compact>
-          )}
-          {canClarify && (a.status === 'in-review' || a.status === 'assigned') && (
-            <Button icon={<QuestionCircleOutlined />} onClick={() => setClarifyOpen(true)}>Request clarification</Button>
           )}
           {awaiting && !answered && canClarify && (
             <Button onClick={simulateSalesAnswer}>Simulate Sales response</Button>
