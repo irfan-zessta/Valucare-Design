@@ -13,9 +13,10 @@
 // and continues to Inputs & Benefits.
 // ===========================================================================
 import { useState } from 'react'
-import { App, Alert, Button, Descriptions, Form, Input, Modal, Select, Space, Table, Tabs, Tag, Typography } from 'antd'
+import { App, Alert, Button, Descriptions, Form, Modal, Select, Space, Table, Tabs, Tag, Typography } from 'antd'
 import { CheckCircleOutlined, CloseCircleOutlined, QuestionCircleOutlined, UserAddOutlined } from '@ant-design/icons'
 import { FormSection } from '../../../../components/ui/FormSection'
+import { RemarksField } from '../../../../components/comments/RemarksField'
 import { useRemarkComment } from '../../../../components/comments/useRemarkComment'
 import { canActuarial } from '../../../../domain/access'
 import { DEMO_USERS } from '../../../../domain/demoRoster'
@@ -280,7 +281,8 @@ export function RenReviewRequest({ rn, patch, goArea, role, user }: RenActuarial
               options={['Member Data', 'Current SOB & rates', 'Net claims utilization', 'CCD availments', 'APE utilization', 'Commission information', 'Requested benefit changes', 'Other'].map((o) => ({ value: o, label: o }))} />
           </Form.Item>
           <Form.Item name="question" label="Question" rules={[{ required: true, message: 'Enter your question.' }]}>
-            <Input.TextArea rows={3} placeholder="Describe exactly what Sales needs to clarify or correct." />
+            <RemarksField value="" onChange={() => {}} ariaLabel="Clarification question"
+              placeholder="Describe exactly what Sales needs to clarify or correct… type @ to mention a teammate." />
           </Form.Item>
         </Form>
       </Modal>
