@@ -16,6 +16,7 @@ import { useState } from 'react'
 import { App, Alert, Button, Descriptions, Form, Input, Modal, Select, Space, Table, Tabs, Tag, Typography } from 'antd'
 import { CheckCircleOutlined, CloseCircleOutlined, QuestionCircleOutlined, UserAddOutlined } from '@ant-design/icons'
 import { FormSection } from '../../../../components/ui/FormSection'
+import { useRemarkComment } from '../../../../components/comments/useRemarkComment'
 import { canActuarial } from '../../../../domain/access'
 import { DEMO_USERS } from '../../../../domain/demoRoster'
 import { formatDate } from '../../../../lib/format'
@@ -36,6 +37,7 @@ function daysSince(iso?: string): number {
 
 export function RenReviewRequest({ rn, patch, goArea, role, user }: RenActuarialProps) {
   const { message } = App.useApp()
+  const postRemark = useRemarkComment()
   const [assignId, setAssignId] = useState<string | undefined>(rn.actuarial?.assignedAnalystId)
   const [clarifyOpen, setClarifyOpen] = useState(false)
   const [clarifyForm] = Form.useForm()
@@ -82,7 +84,14 @@ export function RenReviewRequest({ rn, patch, goArea, role, user }: RenActuarial
         }
         renLog(d, `Raised a clarification to Sales on "${v.field}".`)
       })
-      message.success('Clarification sent to Sales.')
+      // Mirror the clarification into the case Comments thread (and notify anyone
+      // @mentioned) — the same convention every other remarks field in the app follows.
+      const tagged = postRemark(
+        { caseId: rn.id, caseName: rn.name, label: `Clarification to Sales — ${v.field}` },
+        v.question,
+      )
+      const who = tagged.length ? ` — ${tagged.map((t) => `@${t.name}`).join(', ')} notified` : ''
+      message.success(`Clarification sent to Sales.${who}`)
       clarifyForm.resetFields()
       setClarifyOpen(false)
     })
