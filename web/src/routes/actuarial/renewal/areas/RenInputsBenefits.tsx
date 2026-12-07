@@ -24,7 +24,7 @@ import {
 } from 'antd'
 import {
   CheckCircleOutlined, DeleteOutlined, PlusOutlined, ReloadOutlined,
-  RollbackOutlined, SaveOutlined, SendOutlined,
+  RollbackOutlined, SaveOutlined,
 } from '@ant-design/icons'
 import { FormSection } from '../../../../components/ui/FormSection'
 import { RemarksField } from '../../../../components/comments/RemarksField'
@@ -124,23 +124,28 @@ export function RenInputsBenefits({ rn, patch, goArea, role, user }: RenActuaria
     message.success('Inputs & benefits saved.')
   }
 
-  // ---- Decking actions -----------------------------------------------------
-  function submitForDecking() {
-    if (!canSave) { message.error('Resolve the highlighted inputs before submitting.'); return }
+  // Save the inputs and move straight on to Pricing & Rate Sheet — no separate
+  // Supervisor decking gate; entering the benefits is enough to proceed.
+  function saveAndContinue() {
+    if (!canSave) { message.error('Resolve the highlighted inputs before continuing.'); return }
     patch((d) => {
       persistInputs(d)
       const cur = d.actuarial ?? blankRenActuarialWork(d)
+      const completedAreas = cur.completedAreas.includes('inputs') ? cur.completedAreas : [...cur.completedAreas, 'inputs' as const]
       d.actuarial = {
         ...cur,
         inputs: { ...cur.inputs!, completedAt: now(), completedBy: user.name },
-        status: 'decking',
-        decking: { status: 'pending' },
+        status: 'pricing',
+        currentArea: 'pricing',
+        completedAreas,
       }
-      renLog(d, 'Analyst submitted the validated input pack for Supervisor decking.')
+      renLog(d, 'Analyst completed inputs & benefits — continued to Pricing & Rate Sheet.')
     })
-    message.success('Input pack submitted for Supervisor decking.')
+    message.success('Inputs & benefits saved — moving to Pricing & Rate Sheet.')
+    goArea('pricing')
   }
 
+  // ---- Decking actions -----------------------------------------------------
   function clearDecking() {
     patch((d) => {
       const cur = d.actuarial ?? blankRenActuarialWork(d)
@@ -388,18 +393,15 @@ export function RenInputsBenefits({ rn, patch, goArea, role, user }: RenActuaria
       <div className="app-form-floatbar">
         <Text type="secondary">
           {canDeck && inDecking ? 'Review the input pack and clear it for pricing, or return it.'
-            : canWork ? 'Add the inputs & benefits, save, then submit the pack for Supervisor decking.'
+            : canWork ? 'Add the inputs & benefits, then continue to Pricing & Rate Sheet.'
               : 'Read-only — you’re not the assigned analyst or the Supervisor.'}
         </Text>
         <div className="app-form-floatbar__actions">
           {canWork && !locked && (
             <Button icon={<SaveOutlined />} disabled={!canSave} onClick={save}>Save inputs</Button>
           )}
-          {canWork && !inDecking && (decking?.status !== 'cleared') && (
-            <Button type="primary" icon={<SendOutlined />} disabled={!canSave} onClick={submitForDecking}>Submit for decking ›</Button>
-          )}
-          {canWork && decking?.status === 'cleared' && (
-            <Button type="primary" icon={<CheckCircleOutlined />} onClick={() => goArea('pricing')}>Continue to Pricing ›</Button>
+          {canWork && !inDecking && (
+            <Button type="primary" icon={<CheckCircleOutlined />} disabled={!canSave} onClick={saveAndContinue}>Next: Pricing &amp; Rate Sheet ›</Button>
           )}
           {canDeck && inDecking && (
             <>
