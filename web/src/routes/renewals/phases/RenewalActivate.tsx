@@ -165,8 +165,9 @@ export function RenewalActivate(props: RenewalPhaseProps) {
           )}
         </FormSection>
 
-        {/* Send to MDA action bar (under the handover section). */}
-        <div className="app-form-floatbar" style={{ marginTop: 16 }}>
+        {/* Send to MDA action — inline (NOT a fixed bar), so it never overlaps the
+            Activation controls below. Only the Complete-renewal bar stays pinned. */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, flexWrap: 'wrap', paddingTop: 12, borderTop: '1px solid #e8e8e8' }}>
           <Text type="secondary">
             {sentToMda
               ? `Handed over to MDA${mda.sentAt ? ` on ${formatDateTime(mda.sentAt)}` : ''}.`
@@ -206,6 +207,9 @@ export function RenewalActivate(props: RenewalPhaseProps) {
             {!sentToMda && <Text type="secondary">Hand over to MDA first.</Text>}
           </Space>
         </FormSection>
+
+        {/* Spacer so the fixed action bar never covers the Activation controls. */}
+        <div style={{ height: 64 }} />
 
         {/* Complete renewal — moves the case to its read-only summary. */}
         <div className="app-form-floatbar">

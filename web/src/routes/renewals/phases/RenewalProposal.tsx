@@ -86,6 +86,10 @@ export function RenewalProposal({ rn, patch, goPhase, preview }: RenewalPhasePro
 
   const rr = rn.rates.response
   const latest = rn.proposal.versions[rn.proposal.versions.length - 1]
+  // The proposal is editable while it's a fresh first draft OR while a revised
+  // version is being drafted after a client change request. Once it's been sent
+  // (awaiting a decision, accepted, or not renewed) every field is view-only.
+  const editable = !latest || rn.proposal.changeRequested
   const proposed = rn.proposal.edits.principal ?? rr.principalRecommended
   const mode = rn.planCodes[0]?.mode || 'Annual'
   const room = rn.planCodes[0]?.room || 'Private'
@@ -98,7 +102,7 @@ export function RenewalProposal({ rn, patch, goPhase, preview }: RenewalPhasePro
     { k: 'Room entitlement', cur: room, ren: room, chg: 'No change' },
     { k: 'Network access', cur: 'Accredited network', ren: 'Accredited network', chg: 'No change' },
     { k: 'Payment terms', cur: mode, ren: mode, chg: 'No change' },
-    { k: 'Benefit changes', cur: rn.proposal.edits.benefitNote || 'No change to covered benefits.', ren: '', chg: '' },
+    { k: 'Benefit changes', cur: 'Carried forward — per current SOB.', ren: rn.proposal.edits.benefitNote || 'No change to covered benefits.', chg: '' },
   ]
 
   function doAccept() {
@@ -129,27 +133,27 @@ export function RenewalProposal({ rn, patch, goPhase, preview }: RenewalPhasePro
             { title: 'Item', dataIndex: 'k', key: 'k', width: 170 },
             {
               title: 'Current year', dataIndex: 'cur', key: 'cur',
-              onCell: (row) => (row.k === 'Benefit changes' ? { colSpan: 2 } : {}),
             },
             {
               title: 'Renewal year', key: 'ren',
               render: (_, row) => (
                 <span>{row.ren}{row.chg ? <Tag style={{ marginLeft: 8 }} color={row.warn ? 'gold' : 'default'}>{row.chg}</Tag> : null}</span>
               ),
-              onCell: (row) => (row.k === 'Benefit changes' ? { colSpan: 0 } : {}),
             },
           ]}
         />
-        <FormActions>
-          <Button icon={<EditOutlined />} onClick={() => { editForm.setFieldsValue({ from: dayjs(rn.renewal.from), to: dayjs(rn.renewal.to), principal: proposed, benefitNote: rn.proposal.edits.benefitNote || '', message: rn.proposal.edits.message || "We're pleased to present your corporate renewal terms for the coming year." }); setEditOpen(true) }}>Quick edits</Button>
-        </FormActions>
+        {editable && (
+          <FormActions>
+            <Button icon={<EditOutlined />} onClick={() => { editForm.setFieldsValue({ from: dayjs(rn.renewal.from), to: dayjs(rn.renewal.to), principal: proposed, benefitNote: rn.proposal.edits.benefitNote || '', message: rn.proposal.edits.message || "We're pleased to present your corporate renewal terms for the coming year." }); setEditOpen(true) }}>Quick edits (renewal year)</Button>
+          </FormActions>
+        )}
       </FormSection>
 
       {/* 3 — Rates recommendation */}
-      <RatesRecommendationCard rn={rn} patch={patch} />
+      <RatesRecommendationCard rn={rn} patch={patch} editable={editable} />
 
       {/* 4 — Rate justification */}
-      <RateJustificationCard rn={rn} patch={patch} />
+      <RateJustificationCard rn={rn} patch={patch} editable={editable} />
 
       {/* 5 — Import current SOB */}
       <FormSection wide title={numberedTitle(5, 'Import current SOB')}
@@ -159,19 +163,21 @@ export function RenewalProposal({ rn, patch, goPhase, preview }: RenewalPhasePro
           <>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 10, flexWrap: 'wrap' }}>
               <Text type="secondary" style={{ fontSize: 12 }}>
-                Imported{rn.proposal.sobImportedAt ? ` ${formatDateTime(rn.proposal.sobImportedAt)}` : ''} · {rn.currentSob} · MBL {formatPeso(rn.mbl)} · edit the benefits inline below
+                Imported{rn.proposal.sobImportedAt ? ` ${formatDateTime(rn.proposal.sobImportedAt)}` : ''} · {rn.currentSob} · MBL {formatPeso(rn.mbl)}{editable ? ' · edit the benefits inline below' : ' · view only'}
               </Text>
               <Button size="small" icon={<EyeOutlined />} onClick={() => setSobPreview(true)}>Preview / print document</Button>
             </div>
             {sobDraft && (
-              <SobBuilder c={{ id: rn.code } as Case} sob={sobDraft} patchSob={patchSob} editable showUpload={false} />
+              <SobBuilder c={{ id: rn.code } as Case} sob={sobDraft} patchSob={patchSob} editable={editable} showUpload={false} />
             )}
           </>
         ) : (
           <>
             <SimNote>The signed current-year SOB ({rn.currentSob}) is on file for this account. Import it to attach it to the proposal package and edit the benefits inline (simulated).</SimNote>
             <FormActions>
-              <Button type="primary" icon={<ImportOutlined />} onClick={() => { patch((x) => { doImportCurrentSob(x); x.proposal.importedSob = x.proposal.importedSob ?? renewalSobDraft(x) }); message.success('Current SOB imported into the proposal package.') }}>Import current SOB</Button>
+              {editable && (
+                <Button type="primary" icon={<ImportOutlined />} onClick={() => { patch((x) => { doImportCurrentSob(x); x.proposal.importedSob = x.proposal.importedSob ?? renewalSobDraft(x) }); message.success('Current SOB imported into the proposal package.') }}>Import current SOB</Button>
+              )}
               <Button icon={<EyeOutlined />} onClick={() => setSobPreview(true)}>Preview SOB document</Button>
             </FormActions>
           </>
@@ -225,29 +231,32 @@ export function RenewalProposal({ rn, patch, goPhase, preview }: RenewalPhasePro
         </Form>
       </Modal>
 
-      {/* Request changes → request revised rates from Actuarial + new version */}
-      <Modal title="Client requested pricing changes" open={changesOpen} okText="Send request to Actuarial & re-send proposal"
+      {/* Request changes → request revised rates from Actuarial, then re-open the
+          proposal as a fresh editable draft back on the Renewal Data & Pricing tab. */}
+      <Modal title="Client requested pricing changes" open={changesOpen} okText="Request revised rates from Actuarial"
         onCancel={() => setChangesOpen(false)}
         onOk={() => changeForm.validateFields().then((v) => {
           patch((x) => {
             x.proposal.changeRequested = true
+            x.proposal.decision = null
             x.proposal.rounds.push({ at: new Date().toISOString(), text: v.comment })
-            x.activity.push({ at: new Date().toISOString(), text: `Client requested changes: ${v.comment}` })
-            // Sales sends the request back to Actuarial; a revised rate sheet is
-            // returned as a new version (the previous one stays on record).
+            x.activity.push({ at: new Date().toISOString(), text: `Client requested pricing changes: ${v.comment}` })
+            // Send the request back to Actuarial; a revised rate sheet returns as a
+            // new version (the previous stays on record). Do NOT auto-send — the
+            // proposal re-opens as an editable draft for Sales to revise and re-send.
             doReviseRates(x, false, v.comment)
             x.proposal.edits.principal = x.rates.response?.principalRecommended
-            doSendProposal(x)
           })
-          message.success('Request sent to Actuarial; revised rates received and a new proposal version sent (simulated).')
+          message.success('Request sent to Actuarial — revised rates received. Review them, then prepare and send the new proposal version.')
           setChangesOpen(false)
+          goPhase('review')
         })}>
         <Form form={changeForm} layout="vertical">
           <Form.Item name="comment" label="What is the client asking for?" rules={[{ required: true, message: 'Record what the client asked for.' }]}>
             <Input.TextArea rows={3} />
           </Form.Item>
         </Form>
-        <Text type="secondary" style={{ fontSize: 12 }}>The request is sent to Actuarial with this reason; a revised rate sheet is returned and linked to a new proposal version. The previous version stays in the negotiation history.</Text>
+        <Text type="secondary" style={{ fontSize: 12 }}>The request is sent to Actuarial with this reason and a revised rate sheet is returned. You'll be taken back to Renewal Data &amp; Pricing to review it; the proposal then re-opens as a new editable draft to send. The previous version stays on record.</Text>
       </Modal>
 
       {/* Not renewing */}
@@ -293,10 +302,10 @@ export function RenewalProposal({ rn, patch, goPhase, preview }: RenewalPhasePro
       <div className="app-form-floatbar">
         <div />
         <div className="app-form-floatbar__actions">
-          {!latest ? (
+          {editable ? (
             <>
               <Button icon={<DownloadOutlined />} onClick={() => { downloadDoc('proposal', rn); message.success('Proposal PDF generated (sample).') }}>Generate proposal PDF</Button>
-              <Button type="primary" onClick={() => { patch((x) => doSendProposal(x)); message.success('Proposal sent to the client (simulated).') }}>Send to client</Button>
+              <Button type="primary" onClick={() => { patch((x) => doSendProposal(x)); message.success(rn.proposal.changeRequested ? 'Revised proposal sent to the client (simulated).' : 'Proposal sent to the client (simulated).') }}>Send to client</Button>
             </>
           ) : rn.proposal.decision === 'accepted' ? (
             <>
@@ -322,7 +331,7 @@ export function RenewalProposal({ rn, patch, goPhase, preview }: RenewalPhasePro
 // Rates recommendation — the commission and Sales recommendation included with
 // the proposal (mirrors the New Business Finalize Offer card). Commission is
 // labelled "(intermediary)" for broker/agent-managed accounts.
-function RatesRecommendationCard({ rn, patch }: { rn: RenewalCase; patch: RenewalPhaseProps['patch'] }) {
+function RatesRecommendationCard({ rn, patch, editable }: { rn: RenewalCase; patch: RenewalPhaseProps['patch']; editable: boolean }) {
   const { message } = App.useApp()
   const inter = rn.channel !== 'Direct'
   const e = rn.proposal.edits
@@ -337,35 +346,37 @@ function RatesRecommendationCard({ rn, patch }: { rn: RenewalCase; patch: Renewa
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
         <div>
           <div style={label}>Commission %{inter ? ' (intermediary)' : ''}</div>
-          <Input value={pct} onChange={(ev) => setPct(ev.target.value)} />
+          <Input value={pct} onChange={(ev) => setPct(ev.target.value)} disabled={!editable} />
         </div>
         <div>
           <div style={label}>Commission adjustment note</div>
-          <Input value={note} onChange={(ev) => setNote(ev.target.value)} />
+          <Input value={note} onChange={(ev) => setNote(ev.target.value)} disabled={!editable} />
         </div>
         <div style={{ gridColumn: '1 / -1' }}>
           <div style={label}>Sales recommendation</div>
-          <Input.TextArea rows={2} value={rec} onChange={(ev) => setRec(ev.target.value)} />
+          <Input.TextArea rows={2} value={rec} onChange={(ev) => setRec(ev.target.value)} disabled={!editable} />
         </div>
       </div>
-      <FormActions>
-        <Button type="primary" onClick={() => {
-          patch((x) => {
-            x.proposal.edits.commissionPct = pct.trim() === '' ? undefined : Number(pct)
-            x.proposal.edits.commissionNote = note.trim() || undefined
-            x.proposal.edits.salesRecommendation = rec.trim() || undefined
-            x.activity.push({ at: new Date().toISOString(), text: 'Updated the rates recommendation (commission / Sales recommendation).' })
-          })
-          message.success('Rates recommendation saved.')
-        }}>Save recommendation</Button>
-      </FormActions>
+      {editable && (
+        <FormActions>
+          <Button type="primary" onClick={() => {
+            patch((x) => {
+              x.proposal.edits.commissionPct = pct.trim() === '' ? undefined : Number(pct)
+              x.proposal.edits.commissionNote = note.trim() || undefined
+              x.proposal.edits.salesRecommendation = rec.trim() || undefined
+              x.activity.push({ at: new Date().toISOString(), text: 'Updated the rates recommendation (commission / Sales recommendation).' })
+            })
+            message.success('Rates recommendation saved.')
+          }}>Save recommendation</Button>
+        </FormActions>
+      )}
     </FormSection>
   )
 }
 
 // Rate justification — the narrative Sales includes in the proposal explaining
 // the recommended change. Defaults to Actuarial's pricing note; editable.
-function RateJustificationCard({ rn, patch }: { rn: RenewalCase; patch: RenewalPhaseProps['patch'] }) {
+function RateJustificationCard({ rn, patch, editable }: { rn: RenewalCase; patch: RenewalPhaseProps['patch']; editable: boolean }) {
   const { message } = App.useApp()
   const fallback = rn.rates.response?.note ?? ''
   const [text, setText] = useState(rn.proposal.edits.rateJustification ?? fallback)
@@ -373,18 +384,20 @@ function RateJustificationCard({ rn, patch }: { rn: RenewalCase; patch: RenewalP
   return (
     <FormSection wide title={numberedTitle(4, 'Rate justification')}
       description="Explain the recommended change for the client. Defaults to Actuarial's pricing note — edit as needed. Included in the proposal and the generated PDF.">
-      <Input.TextArea rows={4} value={text} onChange={(e) => setText(e.target.value)}
+      <Input.TextArea rows={4} value={text} onChange={(e) => setText(e.target.value)} disabled={!editable}
         placeholder="Why the recommended rates are fair and justified for the client." />
-      <FormActions>
-        <Button type="primary" disabled={!text.trim() || text.trim() === saved.trim()}
-          onClick={() => {
-            patch((x) => {
-              x.proposal.edits.rateJustification = text.trim()
-              x.activity.push({ at: new Date().toISOString(), text: 'Updated the rate justification for the proposal.' })
-            })
-            message.success('Rate justification saved.')
-          }}>Save justification</Button>
-      </FormActions>
+      {editable && (
+        <FormActions>
+          <Button type="primary" disabled={!text.trim() || text.trim() === saved.trim()}
+            onClick={() => {
+              patch((x) => {
+                x.proposal.edits.rateJustification = text.trim()
+                x.activity.push({ at: new Date().toISOString(), text: 'Updated the rate justification for the proposal.' })
+              })
+              message.success('Rate justification saved.')
+            }}>Save justification</Button>
+        </FormActions>
+      )}
     </FormSection>
   )
 }
@@ -403,17 +416,7 @@ function VersionHistory({ rn }: { rn: RenewalCase }) {
       items={[{
         key: 'hist',
         label: `Negotiation history (${rn.proposal.versions.length} version${rn.proposal.versions.length === 1 ? '' : 's'})`,
-        children: (
-          <>
-            <Timeline items={items} />
-            {rn.proposal.rounds.length > 0 && (
-              <>
-                <Text strong style={{ fontSize: 12 }}>Client responses</Text>
-                <Timeline style={{ marginTop: 8 }} items={rn.proposal.rounds.map((r) => ({ children: (<div><div>{r.text}</div><div style={{ fontSize: 12, color: 'rgba(0,0,0,0.45)' }}>{formatDateTime(r.at)}</div></div>) }))} />
-              </>
-            )}
-          </>
-        ),
+        children: <Timeline items={items} />,
       }]} />
   )
 }
