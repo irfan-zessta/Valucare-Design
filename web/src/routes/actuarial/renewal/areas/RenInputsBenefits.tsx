@@ -392,7 +392,6 @@ export function RenInputsBenefits({ rn, patch, goArea, role, user }: RenActuaria
               : 'Read-only — you’re not the assigned analyst or the Supervisor.'}
         </Text>
         <div className="app-form-floatbar__actions">
-          <Button onClick={() => goArea('review')}>Back to Review Request</Button>
           {canWork && !locked && (
             <Button icon={<SaveOutlined />} disabled={!canSave} onClick={save}>Save inputs</Button>
           )}
