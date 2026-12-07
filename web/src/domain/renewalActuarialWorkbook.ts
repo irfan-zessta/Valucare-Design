@@ -12,7 +12,7 @@
 // ===========================================================================
 import type { RenewalCase } from './renewal'
 import {
-  applyRenAssumptionEdit, computeRenPricing, defaultRenAssumptions, ensureRenPricing,
+  applyRenAssumptionEdit, defaultRenAssumptions, ensureRenPricing,
   type RenActuarialPricing,
 } from './renewalActuarialPricing'
 import type { ColFormat } from '../components/spreadsheet/Spreadsheet'
@@ -31,7 +31,6 @@ export interface RenPricingWorkbook {
 
 export function buildRenPricingWorkbook(rn: RenewalCase): RenPricingWorkbook {
   const p = ensureRenPricing(rn)
-  const r = computeRenPricing(rn)
   const e = p.experience
   const editable = new Set<string>()
 

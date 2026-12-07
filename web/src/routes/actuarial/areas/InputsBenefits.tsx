@@ -16,7 +16,7 @@ import { FormSection } from '../../../components/ui/FormSection'
 import { withEvent } from '../../../domain/caseHistory'
 import { canActuarial } from '../../../domain/access'
 import {
-  actuarialInputs, defaultActuarialInputs, ensureActuarial, plansFromRateRequest, sampleActuarialInputs,
+  actuarialInputs, ensureActuarial, plansFromRateRequest, sampleActuarialInputs,
 } from '../../../domain/actuarial'
 import { ACTUARIAL_AREA_LABELS, type BenefitPlanInput } from '../../../domain/types'
 import { formatDateTime } from '../../../lib/format'
@@ -31,7 +31,6 @@ const newPlanId = () => `plan-new-${Date.now()}-${seq++}`
 
 export function InputsBenefits({ c, patch, goArea, role, user }: ActuarialRequestProps) {
   const { message } = App.useApp()
-  const a = ensureActuarial(c)
 
   const mine = c.actuarial?.assignedAnalystId === user.id
   const canWork = canActuarial(role, 'work') && mine
@@ -55,10 +54,6 @@ export function InputsBenefits({ c, patch, goArea, role, user }: ActuarialReques
     setDraft((d) => ({ ...d, plans: d.plans.filter((p) => p.id !== id) }))
   const loadFromRequest = () =>
     setDraft((d) => ({ ...d, plans: plansFromRateRequest(c) }))
-  const resetDefaults = () => {
-    setDraft(defaultActuarialInputs(c))
-    message.info('Reset to values seeded from the Sales request.')
-  }
   const loadSampleData = () => {
     setDraft(sampleActuarialInputs(c))
     message.success('Sample inputs loaded — review, then save.')
