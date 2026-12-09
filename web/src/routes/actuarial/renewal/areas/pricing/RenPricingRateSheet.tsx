@@ -48,7 +48,7 @@ export function RenPricingRateSheet({ rn, patch, goArea, role, user }: RenActuar
 
   const preparedBy = rn.actuarial?.assignedAnalystName ?? user.name
 
-  const [fullWorkbook, setFullWorkbook] = useState(false)
+  const [fullWorkbook, setFullWorkbook] = useState(true)
   const [step, setStep] = useState<RenPricingStepId>(pricing.step ?? 'experience')
   const stepIdx = REN_PRICING_STEPS.findIndex((s) => s.id === step)
   const stepMeta = REN_PRICING_STEPS[stepIdx]
