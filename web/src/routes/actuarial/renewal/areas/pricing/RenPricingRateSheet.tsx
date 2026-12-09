@@ -25,6 +25,7 @@ import {
 } from '../../../../../domain/renewalActuarialPricing'
 import type { RenActuarialProps } from '../../shared'
 import { peso, signedPct, type RenPricingStepProps } from '../../pricing/renPricingShared'
+import { ProposalRateSchedule, sampleRateSchedule } from '../../../../workareas/ProposalRateSchedule'
 import { RenPricingWorkbookGrid } from './RenPricingWorkbookGrid'
 
 const { Text, Paragraph, Title } = Typography
@@ -239,7 +240,7 @@ function RateSheetDetail({
         <div><Text type="secondary" style={{ fontSize: 12 }}>Approval</Text><div>Actuarial Supervisor · on submission for review</div></div>
       </div>
 
-      <RenDraftPreview open={preview} onClose={() => setPreview(false)} rn={rn} draft={draft} wording={wording} />
+      <RenDraftPreview open={preview} onClose={() => setPreview(false)} draft={draft} />
     </FormSection>
   )
 }
@@ -253,27 +254,15 @@ function ReadField({ label, value }: { label: string; value: string }) {
   )
 }
 
-function RenDraftPreview({ open, onClose, rn, draft, wording }: {
-  open: boolean; onClose: () => void; rn: RenewalCase
-  draft: RenDraftRateSheet; wording: RenDraftRateSheet['wording']
+function RenDraftPreview({ open, onClose, draft }: {
+  open: boolean; onClose: () => void; draft: RenDraftRateSheet
 }) {
-  const { Paragraph: P } = Typography
   return (
-    <Modal open={open} width={680} title={`Draft renewal rate sheet ${draft.rsId} v${draft.revision}`} onCancel={onClose}
-      footer={[<Button key="x" onClick={onClose}>Close</Button>]}>
-      <div className="rnw-doc">
-        <div className="rnw-doc-ribbon">DRAFT — demo only, not a released rate sheet</div>
-        <div style={{ padding: 8 }}>
-          <P style={{ marginBottom: 4 }}><b>{rn.name}</b> ({rn.code})</P>
-          <P style={{ marginBottom: 4 }}>Renewal period {formatDate(draft.renewalPeriod.from)} – {formatDate(draft.renewalPeriod.to)} · {draft.optionName} · {signedPct(draft.overallPct)}</P>
-          <P style={{ marginBottom: 4 }}>Principal {peso(draft.principalCurrent)} → {peso(draft.principalProposed)} · Dependent {peso(draft.dependentCurrent)} → {peso(draft.dependentProposed)}</P>
-          <P style={{ marginBottom: 4 }}>Proposed account value (before VAT): {peso(draft.total)}</P>
-          <P type="secondary" style={{ fontSize: 13 }}>{wording.coverage}</P>
-          <P type="secondary" style={{ fontSize: 13 }}>{wording.validity}</P>
-          <P type="secondary" style={{ fontSize: 13 }}>{wording.conditions}</P>
-          {wording.remarks && <P type="secondary" style={{ fontSize: 13 }}>Remarks: {wording.remarks}</P>}
-        </div>
-      </div>
+    <Modal open={open} width={1000} centered onCancel={onClose}
+      title={`Membership-fee rate sheet · rate sheet v${draft.revision} (from Actuarial · view only)`}
+      footer={[<Button key="x" onClick={onClose}>Close</Button>]}
+      styles={{ body: { maxHeight: '70vh', overflowY: 'auto', paddingRight: 12 } }}>
+      <ProposalRateSchedule value={sampleRateSchedule()} editable={false} />
     </Modal>
   )
 }
