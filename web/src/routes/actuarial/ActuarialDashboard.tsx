@@ -176,9 +176,10 @@ export default function ActuarialDashboard() {
       rowId: (c) => c.id,
       onRowClick: open,
       isCompleted: (c) => isReleased(c),
-      // A new (unassigned) request lives in "New Request" until a supervisor
-      // assigns an analyst; only then does it count as "In progress".
-      isInProgress: (c) => !isReleased(c) && actuarialStatus(c) !== 'unassigned',
+      // An unassigned request — and one freshly assigned but not yet started —
+      // lives in "New Request"; it only counts as "In progress" once the analyst
+      // starts working (status moves past 'assigned' to 'in-review').
+      isInProgress: (c) => !isReleased(c) && actuarialStatus(c) !== 'unassigned' && actuarialStatus(c) !== 'assigned',
       needsMyAction: (c) => actuarialNeedsMyAction(role, user.id, c),
       searchText: (c) =>
         [c.company.name, c.company.shortName, c.id, c.quotation.requestRef]
@@ -206,7 +207,7 @@ export default function ActuarialDashboard() {
         return true
       },
       extraViews: [
-        { value: 'new-request', label: 'New Request', predicate: (c: Case) => actuarialStatus(c) === 'unassigned', insertAfter: 'all' },
+        { value: 'new-request', label: 'New Request', predicate: (c: Case) => actuarialStatus(c) === 'unassigned' || actuarialStatus(c) === 'assigned', insertAfter: 'all' },
       ],
       inProgressColumns,
       completedColumns,
