@@ -13,7 +13,7 @@
 // ===========================================================================
 import { useState } from 'react'
 import { App, Alert, Button, Descriptions, Form, Modal, Select, Space, Table, Tabs, Typography } from 'antd'
-import { CheckCircleOutlined, QuestionCircleOutlined, RollbackOutlined, UserAddOutlined } from '@ant-design/icons'
+import { CheckCircleOutlined, QuestionCircleOutlined, UserAddOutlined } from '@ant-design/icons'
 import { FormSection } from '../../../../components/ui/FormSection'
 import { RemarksField } from '../../../../components/comments/RemarksField'
 import { useRemarkComment } from '../../../../components/comments/useRemarkComment'
@@ -86,8 +86,6 @@ export function RenReviewRequest({ rn, patch, goArea, role, user }: RenActuarial
   const [assignId, setAssignId] = useState<string | undefined>(rn.actuarial?.assignedAnalystId)
   const [clarifyOpen, setClarifyOpen] = useState(false)
   const [clarifyForm] = Form.useForm()
-  const [returnOpen, setReturnOpen] = useState(false)
-  const [returnForm] = Form.useForm()
 
   const a = ensureRenActuarial(rn)
   const clarifications = a.clarifications ?? []
@@ -141,32 +139,6 @@ export function RenReviewRequest({ rn, patch, goArea, role, user }: RenActuarial
       message.success(`Clarification sent to Sales.${who}`)
       clarifyForm.resetFields()
       setClarifyOpen(false)
-    })
-  }
-
-  // Hand the whole request back to Sales with a reason and note. Uses the same
-  // awaiting-sales pause/resume loop as a clarification, and mirrors the note into
-  // the case Comments thread so any @mentioned teammate is notified.
-  function submitReturn() {
-    returnForm.validateFields().then((v: { reason: string; note: string }) => {
-      patch((d) => {
-        const cur = d.actuarial ?? blankRenActuarialWork(d)
-        d.actuarial = {
-          ...cur,
-          status: 'awaiting-sales',
-          awaitingSalesSince: now(),
-          clarifications: [...(cur.clarifications ?? []), { field: `Returned to Sales — ${v.reason}`, question: v.note, askedAt: now(), raisedBy: 'Actuarial' }],
-        }
-        renLog(d, `Returned the renewal request to Sales (${v.reason}).`)
-      })
-      const tagged = postRemark(
-        { caseId: rn.id, caseName: rn.name, label: `Returned to Sales — ${v.reason}` },
-        v.note,
-      )
-      const who = tagged.length ? ` — ${tagged.map((t) => `@${t.name}`).join(', ')} notified` : ''
-      message.success(`Request returned to Sales.${who}`)
-      returnForm.resetFields()
-      setReturnOpen(false)
     })
   }
 
@@ -311,9 +283,6 @@ export function RenReviewRequest({ rn, patch, goArea, role, user }: RenActuarial
           {canClarify && (a.status === 'in-review' || a.status === 'assigned') && (
             <Button icon={<QuestionCircleOutlined />} onClick={() => setClarifyOpen(true)}>Request clarification</Button>
           )}
-          {canWork && (a.status === 'in-review' || a.status === 'assigned') && (
-            <Button danger icon={<RollbackOutlined />} onClick={() => setReturnOpen(true)}>Return to Sales</Button>
-          )}
           {canAssign && (a.status === 'unassigned' || a.status === 'assigned') && (
             <Space.Compact>
               <Select placeholder="Select analyst" style={{ width: 180 }} value={assignId} onChange={setAssignId}
@@ -353,19 +322,6 @@ export function RenReviewRequest({ rn, patch, goArea, role, user }: RenActuarial
         </Form>
       </Modal>
 
-      <Modal title="Return request to Sales" open={returnOpen} okText="Return to Sales" okButtonProps={{ danger: true }}
-        onCancel={() => setReturnOpen(false)} onOk={submitReturn}>
-        <Form form={returnForm} layout="vertical">
-          <Form.Item name="reason" label="Reason for return" rules={[{ required: true, message: 'Select a reason.' }]}>
-            <Select placeholder="Why is this going back to Sales?"
-              options={['Incomplete member data', 'Missing SOB & rates', 'Insufficient claims experience', 'Pricing not feasible as requested', 'Duplicate / superseded request', 'Other'].map((o) => ({ value: o, label: o }))} />
-          </Form.Item>
-          <Form.Item name="note" label="Note to Sales" rules={[{ required: true, message: 'Enter a note for Sales.' }]}>
-            <RemarksField value="" onChange={() => {}} ariaLabel="Return note"
-              placeholder="Explain what Sales needs to correct or complete before resubmitting… type @ to mention a teammate." />
-          </Form.Item>
-        </Form>
-      </Modal>
     </>
   )
 }
