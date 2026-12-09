@@ -21,7 +21,7 @@ export interface RenPricingStepProps {
   readOnly: boolean
   /** Patch the pricing record (field edits — no history event). */
   setPricing: (recipe: (p: RenActuarialPricing) => RenActuarialPricing) => void
-  goStep: (s: RenPricingStepId) => void
+  goStep?: (s: RenPricingStepId) => void
 }
 
 // --- Formatting -------------------------------------------------------------
