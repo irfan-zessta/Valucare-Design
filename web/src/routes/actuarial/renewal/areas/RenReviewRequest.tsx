@@ -170,7 +170,7 @@ export function RenReviewRequest({ rn, patch, goArea, role, user }: RenActuarial
 
       {/* 1 · Renewal endorsement — current vs requested changes */}
       <FormSection wide title="Renewal endorsement"
-        description="Carried from the Sales renewal record. Current arrangements and the requested renewal changes are shown side by side — Actuarial never creates a new account.">
+        description="Carried from the Sales renewal record. The current arrangements are shown below — Actuarial never creates a new account.">
         <Descriptions size="small" column={{ xs: 1, sm: 2 }} bordered
           items={[
             { key: 'acct', label: 'Existing account', children: <span style={{ fontFamily: 'monospace' }}>{rn.code}</span> },
@@ -183,12 +183,6 @@ export function RenReviewRequest({ rn, patch, goArea, role, user }: RenActuarial
             { key: 'int', label: 'Current intermediary / commission', children: intermediary },
             { key: 'members', label: 'Current principal / dependent', children: counts },
             { key: 'aff', label: 'Included affiliates', children: rn.affiliates.length ? rn.affiliates.join(', ') : 'None' },
-          ]} />
-
-        <Descriptions size="small" column={1} bordered style={{ marginTop: 16 }} title="Requested renewal changes"
-          items={[
-            { key: 'bchg', label: 'Requested benefit changes', children: rn.proposal.edits.benefitNote || 'Status quo — no benefit changes requested (renewal rates may still change).' },
-            { key: 'target', label: 'Target rates / negotiation instructions', children: 'Within the configured renewal guidance; escalate increases above the prior released offer.' },
           ]} />
       </FormSection>
 
