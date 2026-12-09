@@ -7,14 +7,13 @@
 // changes and target rates, included affiliates and current member counts — with
 // CURRENT arrangements clearly distinguished from REQUESTED renewal changes.
 //
-// A compact renewal input-pack checklist shows each required input's source,
-// period, as-of date and version. The Supervisor assigns the request; the analyst
-// validates the pack, raises clarifications to Sales (kept on the same request),
+// The Supervisor assigns the request; the analyst reviews the carried-forward
+// arrangements, raises clarifications to Sales (kept on the same request),
 // and continues to Inputs & Benefits.
 // ===========================================================================
 import { useState } from 'react'
-import { App, Alert, Button, Descriptions, Form, Modal, Select, Space, Table, Tabs, Tag, Typography } from 'antd'
-import { CheckCircleOutlined, CloseCircleOutlined, QuestionCircleOutlined, UserAddOutlined } from '@ant-design/icons'
+import { App, Alert, Button, Descriptions, Form, Modal, Select, Space, Table, Tabs, Typography } from 'antd'
+import { CheckCircleOutlined, QuestionCircleOutlined, UserAddOutlined } from '@ant-design/icons'
 import { FormSection } from '../../../../components/ui/FormSection'
 import { RemarksField } from '../../../../components/comments/RemarksField'
 import { useRemarkComment } from '../../../../components/comments/useRemarkComment'
@@ -22,8 +21,7 @@ import { canActuarial } from '../../../../domain/access'
 import { DEMO_USERS } from '../../../../domain/demoRoster'
 import { formatDate } from '../../../../lib/format'
 import {
-  blankRenActuarialWork, ensureRenActuarial, renInputPack, renLog,
-  type RenInputPackItem,
+  blankRenActuarialWork, ensureRenActuarial, renLog,
 } from '../../../../domain/renewalActuarial'
 import type { RenActuarialProps } from '../shared'
 
@@ -140,25 +138,10 @@ export function RenReviewRequest({ rn, patch, goArea, role, user }: RenActuarial
   }
 
   // ---- Derived read-only content ------------------------------------------
-  const pack = renInputPack(rn)
   const intermediary = rn.channel === 'Direct'
     ? 'Direct (no intermediary)'
     : `${rn.channel} — ${rn.intermediary ?? '—'}`
   const counts = `${rn.members.principal.toLocaleString()} principals · ${rn.members.dependent.toLocaleString()} dependents`
-
-  const packCols = [
-    { title: 'Input', dataIndex: 'label', key: 'label' },
-    { title: 'Source', dataIndex: 'source', key: 'source', width: 170 },
-    { title: 'Period', dataIndex: 'period', key: 'period', width: 190 },
-    { title: 'As of', key: 'asOf', width: 120, render: (_: unknown, r: RenInputPackItem) => formatDate(r.asOf) },
-    { title: 'Version', dataIndex: 'version', key: 'version', width: 120 },
-    {
-      title: 'Status', key: 'ready', width: 110,
-      render: (_: unknown, r: RenInputPackItem) => r.ready
-        ? <Tag color="green" icon={<CheckCircleOutlined />}>Ready</Tag>
-        : <Tag color="gold" icon={<CloseCircleOutlined />}>Pending</Tag>,
-    },
-  ]
 
   return (
     <>
@@ -186,18 +169,7 @@ export function RenReviewRequest({ rn, patch, goArea, role, user }: RenActuarial
           ]} />
       </FormSection>
 
-      {/* 2 · Renewal input pack */}
-      <FormSection wide title="Renewal input pack"
-        description="The inputs required to price the renewal. Each item shows its source, coverage period, as-of date and version.">
-        <Table<RenInputPackItem> rowKey="key" size="small" pagination={false} dataSource={pack} columns={packCols} />
-        {pack.some((p) => !p.ready) && (
-          <Alert type="warning" showIcon style={{ marginTop: 12 }}
-            message="Some inputs are still pending"
-            description="Load the renewal data extracts on the Sales renewal (or raise a clarification) so the full experience is available before pricing." />
-        )}
-      </FormSection>
-
-      {/* 3 · Current benefits + member data */}
+      {/* 2 · Current benefits + member data */}
       <FormSection wide title="Current benefits & member data"
         description="The current plan codes carried forward and the submitted member census.">
         <Tabs
@@ -236,7 +208,7 @@ export function RenReviewRequest({ rn, patch, goArea, role, user }: RenActuarial
         <Text type="secondary">
           {a.status === 'unassigned' ? 'Assign an analyst to begin.'
             : awaiting ? 'The request is paused with Sales.'
-              : 'Validate the input pack, then continue to Inputs & Benefits.'}
+              : 'Review the request, then continue to Inputs & Benefits.'}
         </Text>
         <div className="app-form-floatbar__actions">
           {canClarify && (a.status === 'in-review' || a.status === 'assigned') && (
