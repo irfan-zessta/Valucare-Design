@@ -22,6 +22,7 @@ export function RenPricingWorkbookGrid({ rn, readOnly, setPricing }: RenPricingS
         readOnly={readOnly}
         isEditable={(sheet, addr) => wb.editable.has(`${sheet}!${addr}`)}
         colFormat={wb.format}
+        height={680}
         onCellChange={(sheet, addr, raw) => setPricing((p) => wb.apply(p, sheet, addr, raw))}
       />
     </FormSection>
