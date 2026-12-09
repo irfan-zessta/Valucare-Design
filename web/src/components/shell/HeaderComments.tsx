@@ -34,12 +34,17 @@ export function HeaderComments() {
   const [draft, setDraft] = useState('')
 
   // Which case (if any) is on screen right now — the composer posts here. Handles
-  // both New Business (/cases/:id) and Corporate Renewal (/sales/renewals/:id).
+  // New Business (/cases/:id and the Actuarial desk /actuarial/requests/:id) and
+  // Corporate Renewal (/sales/renewals/:id and the Actuarial desk /actuarial/renewals/:id).
   const currentCaseId = useMemo(() => {
     const m = location.pathname.match(/\/cases\/([^/]+)/)
     if (m) return m[1]
+    const ar = location.pathname.match(/\/actuarial\/requests\/([^/]+)/)
+    if (ar) return ar[1]
     const r = location.pathname.match(/\/sales\/renewals\/([^/]+)/)
-    return r ? r[1] : null
+    if (r) return r[1]
+    const arn = location.pathname.match(/\/actuarial\/renewals\/([^/]+)/)
+    return arn ? arn[1] : null
   }, [location.pathname])
   const nbCase = currentCaseId ? getCase(currentCaseId) : undefined
   const rnCase = currentCaseId ? getRenewal(currentCaseId) : undefined
