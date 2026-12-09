@@ -225,7 +225,7 @@ export function nextRenActuarialAction(rn: RenewalCase): NextRenActuarialAction 
     case 'awaiting-sales': return { label: 'Awaiting Sales response', responsible: 'Sales', waitingOnSales: true }
     case 'decking': return { label: 'Supervisor decking', responsible: 'Actuarial Supervisor', waitingOnSales: false }
     case 'pricing': return { label: 'Build pricing & rate sheet', responsible: analyst ?? 'Actuarial Analyst', waitingOnSales: false }
-    case 'for-approval': return { label: 'Review & approve', responsible: 'Supervisor / FA', waitingOnSales: false }
+    case 'for-approval': return { label: 'Review & approve', responsible: 'Actuarial Supervisor', waitingOnSales: false }
     case 'approved': return { label: 'Release to Sales', responsible: 'Actuarial Supervisor', waitingOnSales: false }
     case 'released': return { label: 'Released to Sales', responsible: '—', waitingOnSales: false }
     case 'revision': return { label: 'Work the revision', responsible: analyst ?? 'Actuarial Analyst', waitingOnSales: false }
@@ -246,7 +246,8 @@ export function renActuarialNeedsMyAction(role: RoleKey, userId: string, rn: Ren
   if (status === 'released' || status === 'awaiting-sales') return false
   if (canActuarial(role, 'assign') && status === 'unassigned') return true
   if (canActuarial(role, 'assign') && status === 'decking') return true // decking is the supervisor's
-  if (canActuarial(role, 'approve') && status === 'for-approval') return true
+  // Single-level renewal approval: only the Supervisor (release-capable) signs off.
+  if (canActuarial(role, 'release') && status === 'for-approval') return true
   if (canActuarial(role, 'release') && status === 'approved') return true
   if (
     canActuarial(role, 'work') &&

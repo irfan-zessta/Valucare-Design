@@ -1,11 +1,11 @@
 // ===========================================================================
 // Renewal Work Area 4 — Review & Approval.
 //
-// Two-level quotation approvals (configurable approver assignments): Level 1 by
-// the Actuarial Supervisor, Level 2 by the FA. Both required before release. The
+// Single-level quotation approval: the Actuarial Supervisor signs off and that
+// alone unlocks release to Sales (no separate FA second-level sign-off). The
 // preparer can't approve their own work; a return requires a reason, preserves
 // the analyst's work and (because it affects pricing) invalidates the affected
-// approvals. Decisions are recorded against the exact quotation version. Kept
+// approval. Decisions are recorded against the exact quotation version. Kept
 // separate from the earlier Supervisor decking.
 // ===========================================================================
 import { useState } from 'react'
@@ -22,9 +22,8 @@ import { peso, signedPct, pct } from '../pricing/renPricingShared'
 const { Text, Paragraph } = Typography
 const now = () => new Date().toISOString()
 
-// Configurable approver assignment for each required level.
-const LEVEL_ROLE: Record<1 | 2, RoleKey> = { 1: 'actuarial-supervisor', 2: 'actuarial-fa' }
-const LEVEL_LABEL: Record<1 | 2, string> = { 1: 'Level 1 — Supervisor', 2: 'Level 2 — FA' }
+// Configurable approver assignment — the Supervisor's sign-off alone approves.
+const APPROVER_ROLE: RoleKey = 'actuarial-supervisor'
 
 export function RenReviewApproval({ rn, patch, goArea, role, user }: RenActuarialProps) {
   const { message } = App.useApp()
@@ -48,18 +47,16 @@ export function RenReviewApproval({ rn, patch, goArea, role, user }: RenActuaria
     )
   }
 
-  // ---- Two-level approval state (for the current revision) ------------------
+  // ---- Single-level approval state (for the current revision) ---------------
   const approvals = a.approvals ?? []
   const revApproved = approvals.filter((ap) => ap.decision === 'approved' && ap.revision === a.revision)
-  const l1 = revApproved.some((ap) => ap.level === 1)
-  const l2 = revApproved.some((ap) => ap.level === 2)
-  const nextLevel: 1 | 2 | null = !l1 ? 1 : !l2 ? 2 : null
-  const bothApproved = l1 && l2
+  const supervisorApproved = revApproved.length > 0
 
   const isMaker = a.assignedAnalystId === user.id
   const canApprove = canActuarial(role, 'approve')
   const pending = a.status === 'for-approval'
-  const canApproveNow = pending && nextLevel != null && canApprove && !isMaker && role === LEVEL_ROLE[nextLevel]
+  // Only the Actuarial Supervisor approves renewals, and that sign-off alone unlocks release.
+  const canApproveNow = pending && canApprove && !isMaker && role === APPROVER_ROLE
 
   // Difference from the previous released offer (for the exception policy).
   const prevReleased = renLatestReleasedVersion(rn) != null
@@ -72,30 +69,21 @@ export function RenReviewApproval({ rn, patch, goArea, role, user }: RenActuaria
 
   // ---- Decisions -----------------------------------------------------------
   const onApprove = () => {
-    if (nextLevel == null) return
-    const lvl = nextLevel
     patch((d) => {
       const cur = d.actuarial ?? blankRenActuarialWork(d)
-      const nextApprovals = [...(cur.approvals ?? []), { decision: 'approved' as const, level: lvl, by: user.name, role: roleLabel(role), at: now(), revision: cur.revision }]
-      const nowL1 = nextApprovals.some((ap) => ap.decision === 'approved' && ap.revision === cur.revision && ap.level === 1)
-      const nowL2 = nextApprovals.some((ap) => ap.decision === 'approved' && ap.revision === cur.revision && ap.level === 2)
-      const complete = nowL1 && nowL2
-      const completedAreas = complete && !cur.completedAreas.includes('approval') ? [...cur.completedAreas, 'approval' as const] : cur.completedAreas
+      const nextApprovals = [...(cur.approvals ?? []), { decision: 'approved' as const, level: 1, by: user.name, role: roleLabel(role), at: now(), revision: cur.revision }]
+      const completedAreas = !cur.completedAreas.includes('approval') ? [...cur.completedAreas, 'approval' as const] : cur.completedAreas
       d.actuarial = {
         ...cur,
-        status: complete ? 'approved' : 'for-approval',
-        currentArea: complete ? 'release' : cur.currentArea,
+        status: 'approved',
+        currentArea: 'release',
         completedAreas,
         approvals: nextApprovals,
       }
-      renLog(d, `${LEVEL_LABEL[lvl]} approved the renewal rate sheet${complete ? ' — all approvals complete' : ''}.`)
+      renLog(d, 'Supervisor approved the renewal rate sheet — approved for release.')
     })
-    if (l1 && lvl === 2) {
-      message.success('Second-level approval recorded — moving to Release & Tracking.')
-      goArea('release')
-    } else {
-      message.success('First-level approval recorded — awaiting Level 2 (FA).')
-    }
+    message.success('Approved — moving to Release & Tracking.')
+    goArea('release')
   }
 
   const onReturn = () => {
@@ -108,7 +96,7 @@ export function RenReviewApproval({ rn, patch, goArea, role, user }: RenActuaria
         ...cur,
         status: 'pricing',
         currentArea: 'pricing',
-        approvals: [...kept, { decision: 'returned', level: nextLevel ?? undefined, by: user.name, role: roleLabel(role), at: now(), revision: cur.revision, reason: reason.trim() }],
+        approvals: [...kept, { decision: 'returned', level: 1, by: user.name, role: roleLabel(role), at: now(), revision: cur.revision, reason: reason.trim() }],
       }
       renLog(d, `Returned the renewal rate sheet for correction: ${reason.trim()}`)
     })
@@ -123,7 +111,7 @@ export function RenReviewApproval({ rn, patch, goArea, role, user }: RenActuaria
   return (
     <>
       <FormSection wide title="Review & Approval"
-        description="Review the submitted renewal rate-sheet package and take the two-level quotation decision, or return it for correction.">
+        description="Review the submitted renewal rate-sheet package and take the quotation decision, or return it for correction.">
         <Descriptions size="small" column={2} bordered style={{ marginBottom: 16 }}
           items={[
             { key: 'ref', label: 'Request', children: `${rn.code} · ${a.requestRef}` },
@@ -164,13 +152,12 @@ export function RenReviewApproval({ rn, patch, goArea, role, user }: RenActuaria
 
         {/* Approval progress */}
         <div style={{ marginTop: 16 }}>
-          <Text strong>Required approvals</Text>
+          <Text strong>Required approval</Text>
           <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
-            <Tag color={l1 ? 'green' : 'default'} icon={l1 ? <CheckCircleOutlined /> : undefined}>{LEVEL_LABEL[1]} {l1 ? '· approved' : '· pending'}</Tag>
-            <Tag color={l2 ? 'green' : 'default'} icon={l2 ? <CheckCircleOutlined /> : undefined}>{LEVEL_LABEL[2]} {l2 ? '· approved' : '· pending'}</Tag>
+            <Tag color={supervisorApproved ? 'green' : 'default'} icon={supervisorApproved ? <CheckCircleOutlined /> : undefined}>Supervisor {supervisorApproved ? '· approved' : '· pending'}</Tag>
           </div>
           <Paragraph type="secondary" style={{ fontSize: 12, marginTop: 8 }}>
-            Both levels must be approved before release. The preparer cannot approve their own version.
+            The Supervisor's approval unlocks release. The preparer cannot approve their own version.
           </Paragraph>
         </div>
 
@@ -180,30 +167,30 @@ export function RenReviewApproval({ rn, patch, goArea, role, user }: RenActuaria
 
         {pending && !canApproveNow && !isMaker && (
           <Alert type="info" showIcon style={{ marginTop: 16 }}
-            message={nextLevel != null ? `Awaiting ${LEVEL_LABEL[nextLevel]} approval` : 'Awaiting review'}
-            description={nextLevel != null ? `The ${LEVEL_ROLE[nextLevel] === 'actuarial-supervisor' ? 'Actuarial Supervisor' : 'FA'} takes this decision. The ${roleLabel(role)} role can view the package.` : undefined} />
+            message="Awaiting Supervisor approval"
+            description={`The Actuarial Supervisor takes this decision. The ${roleLabel(role)} role can view the package.`} />
         )}
       </FormSection>
 
       {pending && isMaker && (
         <div className="app-form-floatbar">
           <Text type="secondary" style={{ fontSize: 13 }}>
-            Awaiting review — you prepared this rate sheet. The Supervisor (L1) and FA (L2) review and approve it; you can’t approve your own work.
+            Awaiting review — you prepared this rate sheet. The Supervisor reviews and approves it; you can’t approve your own work.
           </Text>
         </div>
       )}
 
-      {canApproveNow && nextLevel != null && (
+      {canApproveNow && (
         <div className="app-form-floatbar">
-          <span style={{ fontSize: 13, fontWeight: 600, color: '#4b5563' }}>Your decision · {LEVEL_LABEL[nextLevel]}</span>
+          <span style={{ fontSize: 13, fontWeight: 600, color: '#4b5563' }}>Your decision</span>
           <div className="app-form-floatbar__actions">
             <Button danger icon={<RollbackOutlined />} onClick={() => setReturning(true)}>Return for correction</Button>
-            <Button type="primary" icon={<CheckCircleOutlined />} onClick={onApprove}>Approve ({LEVEL_LABEL[nextLevel]})</Button>
+            <Button type="primary" icon={<CheckCircleOutlined />} onClick={onApprove}>Approve</Button>
           </div>
         </div>
       )}
 
-      {bothApproved && a.status === 'approved' && (
+      {supervisorApproved && a.status === 'approved' && (
         <div className="app-form-floatbar">
           <Text type="secondary" style={{ fontSize: 13 }}>All approvals complete.</Text>
           <div className="app-form-floatbar__actions">

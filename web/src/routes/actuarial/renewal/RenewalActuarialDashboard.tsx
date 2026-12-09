@@ -144,11 +144,11 @@ export default function RenewalActuarialDashboard() {
 
     const roleTitle =
       role === 'actuarial-analyst' ? 'Actuarial — My renewal requests'
-        : role === 'actuarial-fa' ? 'Actuarial — Renewal approvals'
+        : role === 'actuarial-fa' ? 'Actuarial — Renewals'
           : 'Actuarial — Renewal Business'
     const supportingText =
       role === 'actuarial-analyst' ? 'Renewal requests assigned to you and the work that needs attention.'
-        : role === 'actuarial-fa' ? 'Renewal requests routed to you for review and approval.'
+        : role === 'actuarial-fa' ? 'Renewal requests across the queue (view only — the Supervisor approves and releases).'
           : 'The renewal queue — assign analysts, deck input packs, review quotations and release approved rate sheets.'
 
     return {

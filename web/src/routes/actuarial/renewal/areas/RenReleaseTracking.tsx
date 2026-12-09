@@ -40,7 +40,7 @@ export function RenReleaseTracking({ rn, patch, goArea, role, user }: RenActuari
     return (
       <FormSection wide title="Release & Tracking">
         <Result icon={<RocketOutlined style={{ color: '#8c93a0' }} />} title="Nothing to release yet"
-          subTitle="The renewal rate sheet must be approved (both levels) in Review & Approval before it can be released to Sales."
+          subTitle="The renewal rate sheet must be approved by the Supervisor in Review & Approval before it can be released to Sales."
           extra={<Button onClick={() => goArea('approval')}>Go to Review &amp; Approval</Button>} />
       </FormSection>
     )
