@@ -161,7 +161,9 @@ export default function RenewalActuarialDashboard() {
       rowId: (rn) => rn.id,
       onRowClick: open,
       isCompleted: (rn) => isRenReleased(rn),
-      isInProgress: (rn) => !isRenReleased(rn) && renActuarialStatus(rn) !== 'unassigned',
+      // A freshly assigned request is still a "new request" for the analyst until
+      // they actually start working (status moves past 'assigned' to 'in-review').
+      isInProgress: (rn) => !isRenReleased(rn) && renActuarialStatus(rn) !== 'unassigned' && renActuarialStatus(rn) !== 'assigned',
       needsMyAction: (rn) => renActuarialNeedsMyAction(role, user.id, rn),
       searchText: (rn) =>
         [rn.name, rn.code, rn.actuarial?.requestRef ?? renRequestRef(rn)].filter(Boolean).join(' ').toLowerCase(),
@@ -189,7 +191,7 @@ export default function RenewalActuarialDashboard() {
         return true
       },
       extraViews: [
-        { value: 'new-request', label: 'New Request', predicate: (rn: RenewalCase) => renActuarialStatus(rn) === 'unassigned', insertAfter: 'all' },
+        { value: 'new-request', label: 'New Request', predicate: (rn: RenewalCase) => renActuarialStatus(rn) === 'unassigned' || renActuarialStatus(rn) === 'assigned', insertAfter: 'all' },
       ],
       inProgressColumns,
       completedColumns,
