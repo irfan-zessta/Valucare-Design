@@ -280,7 +280,7 @@ export function RenReviewRequest({ rn, patch, goArea, role, user }: RenActuarial
               : 'Review the request, then continue to Inputs & Benefits.'}
         </Text>
         <div className="app-form-floatbar__actions">
-          {canClarify && (a.status === 'in-review' || a.status === 'assigned') && (
+          {canClarify && (a.status === 'unassigned' || a.status === 'in-review' || a.status === 'assigned') && (
             <Button icon={<QuestionCircleOutlined />} onClick={() => setClarifyOpen(true)}>Request clarification</Button>
           )}
           {canAssign && (a.status === 'unassigned' || a.status === 'assigned') && (
