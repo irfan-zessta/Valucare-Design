@@ -11,7 +11,7 @@
 // ===========================================================================
 import { useEffect, useState } from 'react'
 import {
-  App, Alert, Button, Collapse, Descriptions, Input, InputNumber, Modal, Radio, Select, Switch, Table, Tag, Typography,
+  App, Alert, Button, Collapse, Descriptions, Input, InputNumber, Modal, Radio, Result, Select, Space, Switch, Table, Tag, Typography,
 } from 'antd'
 import {
   CheckCircleOutlined, EyeOutlined, FileAddOutlined, SaveOutlined, SendOutlined, TableOutlined, UnorderedListOutlined,
@@ -32,7 +32,7 @@ import {
 } from '../../pricing/renPricingShared'
 import { RenPricingWorkbookGrid } from './RenPricingWorkbookGrid'
 
-const { Text, Paragraph } = Typography
+const { Text, Paragraph, Title } = Typography
 const now = () => new Date().toISOString()
 
 export function RenPricingRateSheet({ rn, patch, goArea, role, user }: RenActuarialProps) {
@@ -402,23 +402,54 @@ function StepDraft({
   if (!draft) {
     return (
       <FormSection wide title="Create draft rate sheet"
-        description="Generate the saved draft rate sheet and the matching marked renewal SOB for the selected option.">
-        <Alert type="info" showIcon message="No draft yet"
-          description="Create the draft from the selected renewal option — it carries the account & renewal references, the proposed period, principal/dependent rates, payment-mode rates and the matching marked SOB." />
-        {!readOnly && <Button type="primary" icon={<FileAddOutlined />} style={{ marginTop: 12 }} onClick={onCreate}>Create draft rate sheet</Button>}
+        description="Create the draft rate sheet from the current pricing. This saves a real draft version — a document you can edit, preview and submit for review.">
+        {result.errors > 0 && (
+          <Alert type="error" showIcon style={{ marginBottom: 16 }}
+            message="Resolve pricing errors first"
+            description={`The pricing has ${result.errors} plan row(s) with no reference rate. Fix the plan details in Inputs & Benefits before creating a draft rate sheet.`} />
+        )}
+        <Result
+          icon={<FileAddOutlined style={{ color: '#2b6cb0' }} />}
+          title="No draft rate sheet yet"
+          subTitle="A draft captures a rate-sheet reference + revision, the source pricing version, editable quotation wording, and a matching marked renewal SOB. It is distinct from a preview."
+          extra={!readOnly && (
+            <Button type="primary" icon={<FileAddOutlined />} disabled={result.errors > 0} onClick={onCreate}>
+              Create draft rate sheet
+            </Button>
+          )}
+        />
       </FormSection>
     )
   }
 
   return (
-    <FormSection wide title="Draft renewal rate sheet"
-      description="The saved draft and its matching marked renewal SOB. Replace the boilerplate with the actual renewal terms before submitting.">
+    <FormSection wide title="Draft rate sheet"
+      description="This is the saved draft rate sheet. Edit the wording, preview it, save your changes, and submit it for review when ready.">
       {freshDraft && !readOnly && (
-        <Alert type="warning" showIcon style={{ marginBottom: 12 }}
-          message="Pricing has changed since this draft was created"
-          description="The latest calculation differs from the draft. Update the draft so it reflects the current rates, rather than showing old ones."
-          action={<Button size="small" onClick={onUpdateFromPricing}>Update draft</Button>} />
+        <Alert type="warning" showIcon style={{ marginBottom: 16 }}
+          message="Pricing changed since this draft was prepared"
+          description={
+            <Space direction="vertical">
+              <span>The draft below still shows the figures captured at revision {draft.revision}. Update it to match the current workbook, or submit the draft as prepared.</span>
+              <Button size="small" onClick={onUpdateFromPricing}>Update draft from current pricing</Button>
+            </Space>
+          } />
       )}
+
+      {/* Document header */}
+      <div style={{ paddingBottom: 12, borderBottom: '1px solid #f0f0f0', marginBottom: 16 }}>
+        <Title level={5} style={{ margin: 0 }}>Rate sheet · {draft.rsId}</Title>
+        <Text type="secondary">Revision {draft.revision}</Text>
+      </div>
+
+      {/* Editable wording */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 16, marginBottom: 20 }}>
+        <WordingField label="Coverage" value={wording.coverage} disabled={readOnly}
+          onChange={(v) => setWording({ ...wording, coverage: v })} />
+        <WordingField label="Validity" value={wording.validity} disabled={readOnly}
+          onChange={(v) => setWording({ ...wording, validity: v })} />
+      </div>
+
       <Descriptions size="small" column={{ xs: 1, sm: 2 }} bordered
         items={[
           { key: 'rs', label: 'Rate sheet', children: `${draft.rsId} · rev ${draft.revision}` },
@@ -431,7 +462,7 @@ function StepDraft({
           { key: 'total', label: 'Proposed account value (before VAT)', children: peso(draft.total) },
         ]} />
 
-      <Text strong style={{ display: 'block', margin: '16px 0 8px' }}>Payment-mode rates (group, before VAT)</Text>
+      <Text strong style={{ display: 'block', margin: '16px 0 8px' }}>Payment modes (total group, before VAT)</Text>
       <Table size="small" pagination={false} rowKey="mode" style={{ maxWidth: 420 }}
         dataSource={[
           { mode: 'Annual', amt: draft.paymentModes.annual },
@@ -439,9 +470,21 @@ function StepDraft({
           { mode: 'Quarterly', amt: draft.paymentModes.quarterly },
         ]}
         columns={[{ title: 'Mode', dataIndex: 'mode' }, { title: 'Per payment', dataIndex: 'amt', align: 'right', render: (v: number) => peso(v) }]} />
+      <Paragraph type="secondary" style={{ fontSize: 12, marginTop: 8 }}>
+        VAT is applied separately at output; payment-mode factors are explicit, not a division of the annual total.
+      </Paragraph>
 
-      <Text strong style={{ display: 'block', margin: '16px 0 8px' }}>Marked renewal SOB</Text>
-      <Table size="small" pagination={false} rowKey="benefit" dataSource={draft.sob}
+      {/* Benefits & conditions */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 16, margin: '8px 0 20px' }}>
+        <WordingField label="Benefits & conditions" value={wording.conditions} disabled={readOnly}
+          onChange={(v) => setWording({ ...wording, conditions: v })} />
+        <WordingField label="Exclusions & remarks" value={wording.remarks} disabled={readOnly}
+          onChange={(v) => setWording({ ...wording, remarks: v })} />
+      </div>
+
+      {/* Linked marked renewal SOB */}
+      <Text strong>Linked marked renewal SOB (rev {draft.revision} — same authoritative records)</Text>
+      <Table size="small" pagination={false} rowKey="benefit" style={{ marginTop: 8 }} dataSource={draft.sob}
         columns={[
           { title: 'Benefit', dataIndex: 'benefit' },
           { title: 'Current', dataIndex: 'current', width: 160 },
@@ -449,24 +492,26 @@ function StepDraft({
           { title: 'Change', dataIndex: 'change', width: 120, render: (v: string) => <Tag color={v === 'Unchanged' ? 'default' : 'blue'}>{v}</Tag> },
         ]} />
 
-      <div style={{ marginTop: 16, display: 'grid', gap: 12 }}>
-        <LabeledArea label="Coverage" value={wording.coverage} readOnly={readOnly} onChange={(v) => setWording({ ...wording, coverage: v })} />
-        <LabeledArea label="Validity" value={wording.validity} readOnly={readOnly} onChange={(v) => setWording({ ...wording, validity: v })} />
-        <LabeledArea label="Conditions" value={wording.conditions} readOnly={readOnly} onChange={(v) => setWording({ ...wording, conditions: v })} />
-        <LabeledArea label="Remarks" value={wording.remarks} readOnly={readOnly} onChange={(v) => setWording({ ...wording, remarks: v })} />
+      {/* Signature */}
+      <div style={{ marginTop: 20, display: 'flex', gap: 48, flexWrap: 'wrap' }}>
+        <div><Text type="secondary" style={{ fontSize: 12 }}>Prepared by</Text><div>{preparedBy} · Actuarial Analyst</div></div>
+        <div><Text type="secondary" style={{ fontSize: 12 }}>Approval</Text><div>Actuarial Supervisor · on submission for review</div></div>
       </div>
+
+      {readOnly && (
+        <Alert style={{ marginTop: 20 }} type="info" showIcon message="This version is protected — it has been submitted or beyond." />
+      )}
 
       <RenDraftPreview open={preview} onClose={() => setPreview(false)} rn={rn} draft={draft} wording={wording} />
     </FormSection>
   )
 }
 
-function LabeledArea({ label, value, onChange, readOnly }: { label: string; value: string; onChange: (v: string) => void; readOnly: boolean }) {
+function WordingField({ label, value, onChange, disabled }: { label: string; value: string; onChange: (v: string) => void; disabled?: boolean }) {
   return (
     <div>
       <div style={{ marginBottom: 4 }}><Text strong style={{ fontSize: 13 }}>{label}</Text></div>
-      {readOnly ? <Text type="secondary">{value || '—'}</Text>
-        : <Input.TextArea rows={2} value={value} onChange={(e) => onChange(e.target.value)} />}
+      <Input.TextArea rows={3} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} />
     </div>
   )
 }
