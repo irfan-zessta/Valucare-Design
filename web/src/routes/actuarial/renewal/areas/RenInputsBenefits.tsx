@@ -82,14 +82,6 @@ export function RenInputsBenefits({ rn, patch, goArea, role, user }: RenActuaria
     setBenefits(defaultRenBenefits(rn))
     message.info('Reset to the carried-forward benefits.')
   }
-  const loadRequestedEnhancement = () => {
-    setBenefits((rows) => [
-      ...rows,
-      { id: newRenBenefitId(), benefit: 'Dental (requested)', current: 'Not covered', renewal: '₱12,000 benefit', change: 'Added', treatment: 'Incremental cost — enhancement option only' },
-    ])
-    message.success('Added a requested enhancement row — edit as needed.')
-  }
-
   // ---- Experience editing --------------------------------------------------
   const setExpField = (p: Partial<RenExperience>) => setExp((e) => ({ ...e, ...p }))
   const resetExperience = () => {
@@ -251,7 +243,6 @@ export function RenInputsBenefits({ rn, patch, goArea, role, user }: RenActuaria
           !locked && (
             <Space>
               <Button size="small" icon={<ReloadOutlined />} onClick={resetBenefits}>Reset to carried-forward</Button>
-              <Button size="small" icon={<PlusOutlined />} onClick={loadRequestedEnhancement}>Add enhancement</Button>
               <Button size="small" type="primary" icon={<PlusOutlined />} onClick={addBenefit}>Add benefit</Button>
             </Space>
           )
