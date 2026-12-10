@@ -53,10 +53,12 @@ function fmt(value: number, f: ColFormat): string {
 
 export function Spreadsheet({ sheets, onCellChange, readOnly, isEditable, colFormat, height = 460 }: Props) {
   const [activeSheet, setActiveSheet] = useState(sheets[0]?.name ?? '')
-  const [sel, setSel] = useState<{ col: number; row: number }>({ col: 1, row: 1 })
+  const [sel, setSel] = useState<{ col: number; row: number }>({ col: 1, row: 1 })       // anchor / active cell
+  const [selEnd, setSelEnd] = useState<{ col: number; row: number }>({ col: 1, row: 1 }) // other corner of the range
   const [editing, setEditing] = useState(false)
   const [editText, setEditText] = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
+  const draggingRef = useRef(false)
 
   // ---- Overlay state (presentation only; not written to the domain record) ---
   const [fmtMap, setFmtMap] = useState<Record<string, CellFmt>>({})      // "Sheet!A1" -> format
@@ -143,6 +145,7 @@ export function Spreadsheet({ sheets, onCellChange, readOnly, isEditable, colFor
   const startEdit = (col: number, row: number, seed?: string) => {
     if (!canEdit(col, row)) return
     setSel({ col, row })
+    setSelEnd({ col, row })
     setEditing(true)
     setEditText(seed ?? rawOf(col, row))
     setTimeout(() => inputRef.current?.focus(), 0)
@@ -158,8 +161,61 @@ export function Spreadsheet({ sheets, onCellChange, readOnly, isEditable, colFor
   const commit = (move?: 'down' | 'right') => {
     if (editing) writeCell(sel.col, sel.row, editText)
     setEditing(false)
-    if (move === 'down') setSel((s) => ({ ...s, row: Math.min(totalRows, s.row + 1) }))
-    if (move === 'right') setSel((s) => ({ ...s, col: Math.min(totalCols, s.col + 1) }))
+    if (move === 'down') { const n = { col: sel.col, row: Math.min(totalRows, sel.row + 1) }; setSel(n); setSelEnd(n) }
+    if (move === 'right') { const n = { col: Math.min(totalCols, sel.col + 1), row: sel.row }; setSel(n); setSelEnd(n) }
+  }
+
+  // ---- Range selection + clipboard -----------------------------------------
+  const range = {
+    c1: Math.min(sel.col, selEnd.col), c2: Math.max(sel.col, selEnd.col),
+    r1: Math.min(sel.row, selEnd.row), r2: Math.max(sel.row, selEnd.row),
+  }
+  const inRange = (col: number, row: number) => col >= range.c1 && col <= range.c2 && row >= range.r1 && row <= range.r2
+  const hasRange = range.c1 !== range.c2 || range.r1 !== range.r2
+  const clampC = (c: number) => Math.max(1, Math.min(totalCols, c))
+  const clampR = (r: number) => Math.max(1, Math.min(totalRows, r))
+  const moveSel = (dc: number, dr: number, extend: boolean) => {
+    if (extend) setSelEnd({ col: clampC(selEnd.col + dc), row: clampR(selEnd.row + dr) })
+    else { const n = { col: clampC(sel.col + dc), row: clampR(sel.row + dr) }; setSel(n); setSelEnd(n) }
+  }
+  // Begin a mouse drag-selection (or shift-click to extend from the anchor).
+  const beginDrag = (col: number, row: number, shift: boolean) => {
+    if (editing) commit()
+    if (shift) setSelEnd({ col, row })
+    else { setSel({ col, row }); setSelEnd({ col, row }) }
+    draggingRef.current = true
+    const up = () => { draggingRef.current = false; window.removeEventListener('mouseup', up) }
+    window.addEventListener('mouseup', up)
+  }
+
+  // Raw value for the clipboard — the typed value / formula when present, else
+  // the displayed (computed) value so numbers copy out as readable text.
+  const clipText = (col: number, row: number) => { const raw = rawOf(col, row); return raw !== '' ? raw : displayOf(col, row) }
+  const copyRange = () => {
+    const lines: string[] = []
+    for (let row = range.r1; row <= range.r2; row++) {
+      const cols: string[] = []
+      for (let col = range.c1; col <= range.c2; col++) cols.push(clipText(col, row))
+      lines.push(cols.join('\t'))
+    }
+    navigator.clipboard?.writeText(lines.join('\n')).catch(() => {})
+  }
+  const pasteRange = async () => {
+    if (readOnly) return
+    let text = ''
+    try { text = await navigator.clipboard.readText() } catch { return }
+    if (!text) return
+    const rows = text.replace(/\r\n?/g, '\n').split('\n')
+    if (rows.length > 1 && rows[rows.length - 1] === '') rows.pop()
+    rows.forEach((line, dr) => line.split('\t').forEach((val, dc) => {
+      const col = sel.col + dc, row = sel.row + dr
+      if (col <= totalCols && row <= totalRows && canEdit(col, row)) writeCell(col, row, val)
+    }))
+  }
+  const clearRange = () => {
+    for (let row = range.r1; row <= range.r2; row++)
+      for (let col = range.c1; col <= range.c2; col++)
+        if (canEdit(col, row)) writeCell(col, row, '')
   }
 
   const onGridKey = (e: React.KeyboardEvent) => {
@@ -169,13 +225,17 @@ export function Spreadsheet({ sheets, onCellChange, readOnly, isEditable, colFor
       else if (e.key === 'Escape') { e.preventDefault(); setEditing(false) }
       return
     }
-    if (e.key === 'Enter' || e.key === 'F2') { e.preventDefault(); startEdit(sel.col, sel.row) }
-    else if (e.key === 'ArrowUp') { e.preventDefault(); setSel((s) => ({ ...s, row: Math.max(1, s.row - 1) })) }
-    else if (e.key === 'ArrowDown') { e.preventDefault(); setSel((s) => ({ ...s, row: Math.min(totalRows, s.row + 1) })) }
-    else if (e.key === 'ArrowLeft') { e.preventDefault(); setSel((s) => ({ ...s, col: Math.max(1, s.col - 1) })) }
-    else if (e.key === 'ArrowRight' || e.key === 'Tab') { e.preventDefault(); setSel((s) => ({ ...s, col: Math.min(totalCols, s.col + 1) })) }
-    else if (e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); if (canEdit(sel.col, sel.row)) writeCell(sel.col, sel.row, '') }
-    else if (e.key.length === 1 && !e.metaKey && !e.ctrlKey) { startEdit(sel.col, sel.row, e.key) }
+    const mod = e.metaKey || e.ctrlKey
+    if (mod && (e.key === 'c' || e.key === 'C')) { e.preventDefault(); copyRange() }
+    else if (mod && (e.key === 'v' || e.key === 'V')) { e.preventDefault(); void pasteRange() }
+    else if (e.key === 'Enter' || e.key === 'F2') { e.preventDefault(); startEdit(sel.col, sel.row) }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); moveSel(0, -1, e.shiftKey) }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); moveSel(0, 1, e.shiftKey) }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); moveSel(-1, 0, e.shiftKey) }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); moveSel(1, 0, e.shiftKey) }
+    else if (e.key === 'Tab') { e.preventDefault(); moveSel(1, 0, false) }
+    else if (e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); clearRange() }
+    else if (e.key.length === 1 && !mod) { startEdit(sel.col, sel.row, e.key) }
   }
 
   // ---- Structure + formatting actions (operate on the active sheet / cell) ---
@@ -222,6 +282,7 @@ export function Spreadsheet({ sheets, onCellChange, readOnly, isEditable, colFor
   const clearFmt = () => setFmtMap((m) => { const n = { ...m }; delete n[curKey]; return n })
 
   const selAddr = makeAddr(sel.col, sel.row)
+  const selLabel = hasRange ? `${makeAddr(range.c1, range.r1)}:${makeAddr(range.c2, range.r2)}` : selAddr
   const selEditable = canEdit(sel.col, sel.row)
 
   const ROW_HEAD_W = 40
@@ -256,7 +317,9 @@ export function Spreadsheet({ sheets, onCellChange, readOnly, isEditable, colFor
             <input type="color" style={colorInput} value={curFmt.bg ?? '#ffffff'} onChange={(e) => patchFmt({ bg: e.target.value })} />
           </label>
           <Tooltip title="Clear formatting on this cell"><Button size="small" icon={<ClearOutlined />} onClick={clearFmt} /></Tooltip>
-          <span style={{ marginLeft: 'auto', fontSize: 12, color: '#999' }}>Selected {selAddr}</span>
+          <span style={{ marginLeft: 'auto', fontSize: 12, color: '#999' }}>
+            Selected {selLabel} · drag to select a range · ⌘/Ctrl+C / ⌘/Ctrl+V to copy &amp; paste
+          </span>
         </div>
       )}
 
@@ -347,8 +410,9 @@ export function Spreadsheet({ sheets, onCellChange, readOnly, isEditable, colFor
                   </th>
                   {Array.from({ length: totalCols }, (_, c) => {
                     const col = c + 1
-                    const isSel = sel.col === col && sel.row === row
-                    const isEditing = isSel && editing
+                    const active = sel.col === col && sel.row === row
+                    const isEditing = active && editing
+                    const selected = inRange(col, row)
                     const editableHere = canEdit(col, row)
                     const extra = isExtra(col, row)
                     const numVal = extra ? null : engine.value(sheet.name, makeAddr(col, row))
@@ -356,18 +420,21 @@ export function Spreadsheet({ sheets, onCellChange, readOnly, isEditable, colFor
                     const cf = fmtMap[keyOf(col, row)] ?? {}
                     const baseBg = extra ? '#fcfcfd' : (editableHere ? '#fff' : '#fbfbfb')
                     const baseColor = editableHere ? '#1f1f1f' : '#333'
+                    const rangeBg = selected && !active && !cf.bg ? '#e8f1fb' : undefined
                     return (
                       <td key={col}
-                        onClick={() => { setSel({ col, row }); if (editing) commit() }}
+                        onMouseDown={(e) => beginDrag(col, row, e.shiftKey)}
+                        onMouseEnter={() => { if (draggingRef.current) setSelEnd({ col, row }) }}
                         onDoubleClick={() => startEdit(col, row)}
                         style={{
-                          border: isSel ? '2px solid #2b6cb0' : '1px solid #eee',
+                          border: active ? '2px solid #2b6cb0' : (selected ? '1px solid #93b4d8' : '1px solid #eee'),
                           padding: isEditing ? 0 : '3px 8px',
                           fontSize: 13, width: colWidth(col), height: rowHeight(row), cursor: 'cell',
                           textAlign: isNum ? 'right' : 'left',
                           fontVariantNumeric: 'tabular-nums',
+                          userSelect: 'none',
                           fontWeight: cf.bold ? 700 : undefined,
-                          background: cf.bg ?? baseBg,
+                          background: cf.bg ?? rangeBg ?? baseBg,
                           color: cf.color ?? baseColor,
                           whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
                         }}>
