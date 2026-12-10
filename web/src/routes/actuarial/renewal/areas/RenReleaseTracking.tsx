@@ -9,7 +9,7 @@
 // loop, and shows the post-acceptance SOB review as a linked follow-up task.
 // ===========================================================================
 import { useState } from 'react'
-import { Alert, Button, Descriptions, Modal, Result, Steps, Tag, Typography } from 'antd'
+import { Alert, Button, Descriptions, Modal, Result, Tag, Typography } from 'antd'
 import { CheckCircleFilled, EditOutlined, RocketOutlined, SendOutlined } from '@ant-design/icons'
 import { FormSection } from '../../../../components/ui/FormSection'
 import { canActuarial, roleLabel } from '../../../../domain/access'
@@ -20,7 +20,7 @@ import { computeRenPricing, ensureRenPricing } from '../../../../domain/renewalA
 import type { RenActuarialProps } from '../shared'
 import { peso, signedPct } from '../pricing/renPricingShared'
 
-const { Text, Paragraph } = Typography
+const { Text } = Typography
 const now = () => new Date().toISOString()
 
 export function RenReleaseTracking({ rn, patch, goArea, role, user }: RenActuarialProps) {
@@ -94,9 +94,6 @@ export function RenReleaseTracking({ rn, patch, goArea, role, user }: RenActuari
 
   // ---- Lifecycle tracking --------------------------------------------------
   const clientAccepted = rn.proposal.decision === 'accepted'
-  const setupInProgress = clientAccepted && (rn.setup.sobStatus !== 'Not started' || !!rn.setup.memberData)
-  const coverageActive = !!rn.activation?.accountActivated
-  const trackStep = coverageActive ? 4 : setupInProgress ? 3 : clientAccepted ? 2 : released ? 1 : 0
 
   return (
     <>
@@ -111,19 +108,6 @@ export function RenReleaseTracking({ rn, patch, goArea, role, user }: RenActuari
             { key: 'pct', label: 'Overall change', children: draft ? signedPct(draft.overallPct) : '—' },
             { key: 'total', label: 'Proposed account value (before VAT)', children: draft ? peso(draft.total) : '—' },
           ]} />
-
-        <Text strong>Renewal lifecycle</Text>
-        <Steps size="small" current={trackStep} style={{ marginTop: 12 }}
-          items={[
-            { title: 'Approved' },
-            { title: 'Released to Sales' },
-            { title: 'Client accepted' },
-            { title: 'Renewal setup' },
-            { title: 'Coverage active' },
-          ]} />
-        <Paragraph type="secondary" style={{ fontSize: 12, marginTop: 8 }}>
-          Plan-code creation, contracting, member renewal and activation stay with their existing downstream owners (Sales / Account Services / MDA).
-        </Paragraph>
       </FormSection>
 
       {/* Post-acceptance SOB review (linked follow-up) */}
