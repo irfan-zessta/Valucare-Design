@@ -136,7 +136,7 @@ export function RenPricingRateSheet({ rn, patch, goArea, role, user }: RenActuar
   // ---- Detailed view — single read-only copy of the final rate sheet --------
   return (
     <>
-      <RateSheetDetail rn={rn} draft={pricing.draft} preparedBy={preparedBy} wording={wording}
+      <RateSheetDetail rn={rn} draft={pricing.draft ?? undefined} preparedBy={preparedBy} wording={wording}
         canCreate={!readOnly} onCreate={onCreate} preview={preview} setPreview={setPreview} />
       <div className="app-form-floatbar">
         <Button icon={<TableOutlined />} onClick={() => setFullWorkbook(true)}>Open full workbook</Button>

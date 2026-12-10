@@ -71,7 +71,7 @@ export function RenReviewApproval({ rn, patch, goArea, role, user }: RenActuaria
   const onApprove = () => {
     patch((d) => {
       const cur = d.actuarial ?? blankRenActuarialWork(d)
-      const nextApprovals = [...(cur.approvals ?? []), { decision: 'approved' as const, level: 1, by: user.name, role: roleLabel(role), at: now(), revision: cur.revision }]
+      const nextApprovals = [...(cur.approvals ?? []), { decision: 'approved' as const, level: 1 as const, by: user.name, role: roleLabel(role), at: now(), revision: cur.revision }]
       const completedAreas = !cur.completedAreas.includes('approval') ? [...cur.completedAreas, 'approval' as const] : cur.completedAreas
       d.actuarial = {
         ...cur,
