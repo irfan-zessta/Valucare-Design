@@ -362,24 +362,6 @@ export function RenInputsBenefits({ rn, patch, goArea, role, user }: RenActuaria
         </Text>
       </FormSection>
 
-      {/* E · Supervisor decking */}
-      <FormSection wide title="Supervisor decking"
-        description="A readiness review before pricing: the Supervisor reviews the validated input pack and clears it for pricing, or returns it for clarification. Distinct from the later quotation approvals.">
-        {!decking || decking.status === 'returned' ? (
-          <Alert type={decking?.status === 'returned' ? 'warning' : 'info'} showIcon
-            message={decking?.status === 'returned' ? 'Returned by the Supervisor' : 'Not yet submitted for decking'}
-            description={decking?.status === 'returned'
-              ? `${decking.comments ?? ''} — revise the input pack and re-submit for decking.`
-              : 'The analyst validates the input pack above, then submits it to the Supervisor for decking.'} />
-        ) : decking.status === 'pending' ? (
-          <Alert type="warning" showIcon message="Awaiting Supervisor decking"
-            description="The input pack is with the Supervisor for a readiness review." />
-        ) : (
-          <Alert type="success" showIcon message={`Cleared for pricing by ${decking.by ?? '—'}`}
-            description={`Decked ${formatDate(decking.at)}. Pricing & Rate Sheet is unlocked.`} />
-        )}
-      </FormSection>
-
       {/* Action bar */}
       <div className="app-form-floatbar">
         <Text type="secondary">
