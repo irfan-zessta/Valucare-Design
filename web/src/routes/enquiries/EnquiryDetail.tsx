@@ -223,21 +223,6 @@ export default function EnquiryDetail() {
           description={enquiry.lostReason ? `Reason: ${enquiry.lostReason}` : 'No longer being pursued.'} />
       )}
 
-      {/* Lifecycle next action — convert a new lead to create the franchise. */}
-      {isActive && canWork && (
-        <div className="rnw-next" style={{ marginBottom: 20 }}>
-          <div className="rnw-next__main">
-            <span className="rnw-next__eyebrow">Next action</span>
-            <b className="rnw-next__sentence">
-              Assess the opportunity, then convert this lead to create the franchise record.
-            </b>
-          </div>
-          <Button type="primary" icon={<ArrowRightOutlined />} loading={converting} onClick={handleConvert}>
-            Convert to franchise
-          </Button>
-        </div>
-      )}
-
       {/* Next follow-up — the single next action, tinted by urgency. */}
       {isActive && (fu.scheduled || canEdit) && (
         <Card size="small" className="enq-card" style={{ marginBottom: 20 }}>
