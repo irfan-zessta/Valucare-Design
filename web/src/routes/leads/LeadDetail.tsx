@@ -93,7 +93,7 @@ export default function LeadDetail() {
           {activities.length ? (
             <Timeline
               items={activities.map((a) => ({
-                color: a.kind === 'converted' || a.kind === 'franchised' ? 'green' : a.kind === 'qualified' || a.kind === 'follow-up' ? 'blue' : 'gray',
+                color: a.kind === 'converted' || a.kind === 'franchised' ? 'green' : a.kind === 'follow-up' ? 'blue' : 'gray',
                 content: (
                   <div>
                     <Text strong>{a.type === 'System' ? 'Update' : a.type}</Text>

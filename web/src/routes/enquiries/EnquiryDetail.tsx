@@ -21,7 +21,7 @@ import {
   ArrowRightOutlined,
   CalendarOutlined, CheckCircleOutlined, CloseCircleOutlined, ContactsOutlined,
   CopyOutlined, EditOutlined, EnvironmentOutlined, FileAddOutlined, FileTextOutlined,
-  MailOutlined, MessageOutlined, PhoneOutlined, PlusOutlined, StopOutlined, TeamOutlined, TrophyOutlined, UserOutlined,
+  MailOutlined, MessageOutlined, PhoneOutlined, PlusOutlined, StopOutlined, TeamOutlined, UserOutlined,
 } from '@ant-design/icons'
 import dayjs from 'dayjs'
 import { useEnquiries, type ActivityInput, type EnquiryEdit } from '../../state/EnquiryProvider'
@@ -40,7 +40,6 @@ const { Text, Title, Paragraph } = Typography
 
 const STATUS_TAG: Record<Enquiry['status'], { color: string; label: string }> = {
   new: { color: 'blue', label: 'New' },
-  qualified: { color: 'gold', label: 'Qualified' },
   franchised: { color: 'green', label: 'Franchised' },
   lost: { color: 'default', label: 'Lost' },
 }
@@ -71,7 +70,6 @@ function computeFollowUp(dateStr?: string): { scheduled: boolean; tone: 'empty' 
 function activityTitle(a: EnquiryActivity): string {
   switch (a.kind) {
     case 'created': return 'Lead created'
-    case 'qualified': return 'Marked Qualified'
     case 'franchised': return 'Franchise created'
     case 'converted': return 'Converted to lead'
     case 'lost': return 'Marked lost'
@@ -83,7 +81,6 @@ function activityTitle(a: EnquiryActivity): string {
 /** Timeline dot: a semantic icon, tinted only where it carries real meaning. */
 function activityDot(a: EnquiryActivity): { node: ReactNode; tone: string } {
   if (a.kind === 'created') return { node: <FileAddOutlined />, tone: 'neutral' }
-  if (a.kind === 'qualified') return { node: <TrophyOutlined />, tone: 'info' }
   if (a.kind === 'franchised' || a.kind === 'converted') return { node: <CheckCircleOutlined />, tone: 'ok' }
   if (a.kind === 'lost') return { node: <CloseCircleOutlined />, tone: 'danger' }
   if (a.kind === 'follow-up') return { node: <CalendarOutlined />, tone: 'info' }
@@ -99,7 +96,7 @@ async function saveSim(): Promise<boolean> {
 
 export default function EnquiryDetail() {
   const { enquiryId = '' } = useParams()
-  const { getEnquiry, updateEnquiry, logActivity, markQualified, markFranchised, markLost, scheduleFollowUp, completeFollowUp } = useEnquiries()
+  const { getEnquiry, updateEnquiry, logActivity, markFranchised, markLost, scheduleFollowUp, completeFollowUp } = useEnquiries()
   const { createLeadFromEnquiry, getLeadByEnquiry, linkCase } = useLeads()
   const { createCase, getCase } = useCases()
   const { can } = useActiveUser()
@@ -113,7 +110,6 @@ export default function EnquiryDetail() {
   const [lostForm] = Form.useForm()
   const [followUpOpen, setFollowUpOpen] = useState(false)
   const [followUpForm] = Form.useForm()
-  const [qualifying, setQualifying] = useState(false)
   const [converting, setConverting] = useState(false)
 
   const enquiry = getEnquiry(enquiryId)
@@ -129,10 +125,9 @@ export default function EnquiryDetail() {
 
   const tag = STATUS_TAG[enquiry.status]
   const isNew = enquiry.status === 'new'
-  const isQualified = enquiry.status === 'qualified'
   const isFranchised = enquiry.status === 'franchised'
-  // A lead is still worked (editable, activity-loggable) while new or qualified.
-  const isActive = isNew || isQualified
+  // A lead is still worked (editable, activity-loggable, convertible) while new.
+  const isActive = isNew
   const canWork = can('enquiries', 'edit')
   const canEdit = isActive && canWork
   const linkedLead = getLeadByEnquiry(enquiry.id)
@@ -144,26 +139,10 @@ export default function EnquiryDetail() {
     setDrawerOpen(true)
   }
 
-  // Qualify — the explicit assessment step. It does NOT create anything; it only
-  // marks the lead ready to convert. Logging activity never does this on its own.
-  async function handleQualify() {
-    if (!enquiry || qualifying || !isNew) return
-    setQualifying(true)
-    const ok = await saveSim()
-    if (!ok) {
-      setQualifying(false)
-      message.error('Could not update the lead (simulated). It is unchanged — retry when ready.')
-      return
-    }
-    markQualified(enquiry.id)
-    setQualifying(false)
-    message.success('Lead marked as Qualified.')
-  }
-
-  // Convert to franchise — creates the franchise record from the qualified lead,
-  // links the two, and flips the lead to Franchised. Opening the prefilled form
-  // only happens once that record exists. Guarded + idempotent so repeated clicks
-  // never create a second franchise: if one is already linked we just open it.
+  // Convert to franchise — creates the franchise record from the lead, links the
+  // two, and flips the lead to Franchised. Opening the prefilled form only happens
+  // once that record exists. Guarded + idempotent so repeated clicks never create a
+  // second franchise: if one is already linked we just open it.
   function openFranchise() {
     if (franchiseCaseId) navigate(`/cases/${franchiseCaseId}/create-franchise`)
   }
@@ -172,13 +151,13 @@ export default function EnquiryDetail() {
     if (!enquiry || converting) return
     // Already franchised / linked → open the existing franchise, never re-create.
     if (franchiseCaseId) { openFranchise(); return }
-    if (!isQualified) return
+    if (!isNew) return
 
     setConverting(true)
     const ok = await saveSim()
     if (!ok) {
       setConverting(false)
-      message.error('Could not create the franchise (simulated). Your lead stays Qualified and its details are kept — retry when ready.')
+      message.error('Could not create the franchise (simulated). Your lead is unchanged and its details are kept — retry when ready.')
       return
     }
     // Carry the lead forward to the bridge record (idempotent per enquiry)…
@@ -244,26 +223,18 @@ export default function EnquiryDetail() {
           description={enquiry.lostReason ? `Reason: ${enquiry.lostReason}` : 'No longer being pursued.'} />
       )}
 
-      {/* Lifecycle next action — qualify a new lead, then convert a qualified one. */}
+      {/* Lifecycle next action — convert a new lead to create the franchise. */}
       {isActive && canWork && (
         <div className="rnw-next" style={{ marginBottom: 20 }}>
           <div className="rnw-next__main">
             <span className="rnw-next__eyebrow">Next action</span>
             <b className="rnw-next__sentence">
-              {isNew
-                ? 'Assess the opportunity, then mark this lead Qualified when it’s ready to pursue.'
-                : 'This lead is qualified. Convert it to create the franchise record.'}
+              Assess the opportunity, then convert this lead to create the franchise record.
             </b>
           </div>
-          {isNew ? (
-            <Button type="primary" icon={<TrophyOutlined />} loading={qualifying} onClick={handleQualify}>
-              Mark as Qualified
-            </Button>
-          ) : (
-            <Button type="primary" icon={<ArrowRightOutlined />} loading={converting} onClick={handleConvert}>
-              Convert to franchise
-            </Button>
-          )}
+          <Button type="primary" icon={<ArrowRightOutlined />} loading={converting} onClick={handleConvert}>
+            Convert to franchise
+          </Button>
         </div>
       )}
 
@@ -421,23 +392,17 @@ export default function EnquiryDetail() {
 
       {/* Floating action bar — the lead's primary/secondary actions, pinned near
           the viewport bottom while the user scrolls the workspace. The primary
-          action follows the lifecycle: Qualify (new) → Convert (qualified) →
-          Open franchise (franchised). */}
+          action follows the lifecycle: Convert (new) → Open franchise (franchised). */}
       {canWork && (isActive || isFranchised) && (
         <div className="app-form-floatbar">
           <div className="app-form-floatbar__actions">
             {isActive && (
-              <Button icon={<StopOutlined />} onClick={() => setLostOpen(true)}>Mark as lost</Button>
-            )}
-            {isNew && (
-              <Button type="primary" icon={<TrophyOutlined />} loading={qualifying} onClick={handleQualify}>
-                Mark as Qualified
-              </Button>
-            )}
-            {isQualified && (
-              <Button type="primary" icon={<ArrowRightOutlined />} loading={converting} onClick={handleConvert}>
-                Convert to franchise
-              </Button>
+              <>
+                <Button icon={<StopOutlined />} onClick={() => setLostOpen(true)}>Mark as lost</Button>
+                <Button type="primary" icon={<ArrowRightOutlined />} loading={converting} onClick={handleConvert}>
+                  Convert to franchise
+                </Button>
+              </>
             )}
             {isFranchised && franchiseCaseId && (
               <Button type="primary" icon={<ArrowRightOutlined />} onClick={openFranchise}>

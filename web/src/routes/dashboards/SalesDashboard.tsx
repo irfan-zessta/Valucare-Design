@@ -42,14 +42,14 @@ export default function SalesDashboard() {
   const deptLabel = departmentDisplay(roleDepartment(role)) || 'your team'
 
   // Lead (enquiry) counts are kept separate from the case (franchise) counts.
-  // "Active" leads (new + qualified) are the ones Sales is still working.
-  const activeLeads = useMemo(() => enquiries.filter((e) => e.status === 'new' || e.status === 'qualified').length, [enquiries])
+  // "Active" leads (new) are the ones Sales is still working.
+  const activeLeads = useMemo(() => enquiries.filter((e) => e.status === 'new').length, [enquiries])
   // KPI cards for the Leads tab — same layout as the case stats, but counting
   // leads so the numbers match the list on that tab.
   const enquiryStats = useMemo(
     () => [
+      { key: 'total', title: 'Total leads', value: enquiries.length },
       { key: 'new', title: 'New', value: enquiries.filter((e) => e.status === 'new').length },
-      { key: 'qualified', title: 'Qualified', value: enquiries.filter((e) => e.status === 'qualified').length },
       { key: 'franchised', title: 'Franchised', value: enquiries.filter((e) => e.status === 'franchised').length },
       { key: 'lost', title: 'Lost', value: enquiries.filter((e) => e.status === 'lost').length },
     ],

@@ -922,9 +922,9 @@ export interface Case {
 // becomes 'franchised' only once the franchise record has been created (it links
 // to the lead it produced). A lost lead records a reason.
 //
-// Lifecycle: new → (log activity) → qualified → (convert) → franchised | lost.
+// Lifecycle: new → (log activity) → (convert) → franchised | lost.
 
-export type EnquiryStatus = 'new' | 'qualified' | 'franchised' | 'lost'
+export type EnquiryStatus = 'new' | 'franchised' | 'lost'
 
 /** A manual or system-logged event on an enquiry's timeline. */
 export type EnquiryActivityType = 'Call' | 'Email' | 'Meeting' | 'Message' | 'Note' | 'System'
@@ -939,7 +939,7 @@ export interface EnquiryActivity {
   /** Who logged it. */
   by: string
   /** Distinguishes manual activity from key system events for subtle styling. */
-  kind: 'activity' | 'created' | 'follow-up' | 'qualified' | 'converted' | 'franchised' | 'lost'
+  kind: 'activity' | 'created' | 'follow-up' | 'converted' | 'franchised' | 'lost'
 }
 
 export interface Enquiry {

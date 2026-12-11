@@ -35,13 +35,13 @@ function segLabel(text: string, n: number) {
 
 interface UiState {
   search: string
-  /** Driven by the status tabs: 'all' | 'new' | 'qualified' | 'franchised' | 'lost'. */
+  /** Driven by the status tabs: 'all' | 'new' | 'franchised' | 'lost'. */
   status: string
   source?: string
   followUp?: string // bucket
 }
 
-const STATUS_TABS = ['all', 'new', 'qualified', 'franchised', 'lost']
+const STATUS_TABS = ['all', 'new', 'franchised', 'lost']
 
 /** Normalise any stored/legacy status to a supported tab. */
 function normaliseStatus(s: unknown): string {
@@ -68,7 +68,6 @@ function loadUi(): UiState {
 
 const STATUS_TAG: Record<Enquiry['status'], { color: string; label: string }> = {
   new: { color: 'blue', label: 'New' },
-  qualified: { color: 'gold', label: 'Qualified' },
   franchised: { color: 'green', label: 'Franchised' },
   lost: { color: 'default', label: 'Lost' },
 }
@@ -119,7 +118,6 @@ export function useEnquiriesWorkspace() {
   const counts = useMemo(() => ({
     all: base.length,
     new: base.filter((e) => e.status === 'new').length,
-    qualified: base.filter((e) => e.status === 'qualified').length,
     franchised: base.filter((e) => e.status === 'franchised').length,
     lost: base.filter((e) => e.status === 'lost').length,
   }), [base])
@@ -192,11 +190,9 @@ export function useEnquiriesWorkspace() {
     ? 'No lost leads.'
     : ui.status === 'new'
       ? 'No new leads. Add one with “New Lead”.'
-      : ui.status === 'qualified'
-        ? 'No qualified leads yet. Mark a lead Qualified from its detail page.'
-        : ui.status === 'franchised'
-          ? 'No franchised leads yet.'
-          : 'No leads yet. Add one with “New Lead”.'
+      : ui.status === 'franchised'
+        ? 'No franchised leads yet.'
+        : 'No leads yet. Add one with “New Lead”.'
 
   // Lifecycle view selector — the same Segmented "tab card" the case list uses,
   // continued here so Leads read identically. Placed on the left of the list bar.
@@ -208,7 +204,6 @@ export function useEnquiriesWorkspace() {
       options={[
         { value: 'all', label: segLabel('All', counts.all) },
         { value: 'new', label: segLabel('New', counts.new) },
-        { value: 'qualified', label: segLabel('Qualified', counts.qualified) },
         { value: 'franchised', label: segLabel('Franchised', counts.franchised) },
         { value: 'lost', label: segLabel('Lost', counts.lost) },
       ]}

@@ -6,9 +6,10 @@
 import type { Enquiry } from '../domain/types'
 import { seedEnquiries } from '../domain/sampleEnquiries'
 
-// v3: the lead lifecycle changed (new → qualified → franchised) and leads now
-// carry a company address + linked agent/broker — bump the key to re-seed.
-const STORE_KEY = 'hms4-enquiries:v3'
+// v4: lead lifecycle simplified to new → franchised (the Qualified step was
+// removed); leads carry a company address + linked agent/broker. Bump to re-seed
+// and clear any leads persisted with the old 'qualified' status.
+const STORE_KEY = 'hms4-enquiries:v4'
 
 export interface EnquiryStoreShape {
   enquiries: Enquiry[]

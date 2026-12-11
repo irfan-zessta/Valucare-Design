@@ -64,8 +64,6 @@ interface EnquiryContextValue {
   scheduleFollowUp: (id: string, followUp: { date: string; action?: string }, by?: string) => void
   /** Clear the current follow-up (completed) and record it on the timeline. */
   completeFollowUp: (id: string, by?: string) => void
-  /** Explicitly mark a new lead as Qualified after assessing the opportunity. */
-  markQualified: (id: string, by?: string) => void
   /** Mark a lead Franchised once its franchise record exists; links the two. */
   markFranchised: (id: string, leadId: string, by?: string) => void
   /** Mark a lead as lost with a reason (no longer being pursued). */
@@ -176,22 +174,6 @@ export function EnquiryProvider({ children }: { children: ReactNode }) {
     [patch],
   )
 
-  const markQualified = useCallback(
-    (id: string, by = DEFAULT_ACTOR) => {
-      patch(id, (e) =>
-        // Only a new lead can be qualified; re-qualifying is a no-op.
-        e.status !== 'new'
-          ? e
-          : {
-              ...e,
-              status: 'qualified',
-              activities: [...(e.activities ?? []), activity('System', new Date().toISOString(), 'Lead marked as Qualified after assessing the opportunity.', by, 'qualified')],
-            },
-      )
-    },
-    [patch],
-  )
-
   const markFranchised = useCallback(
     (id: string, leadId: string, by = DEFAULT_ACTOR) => {
       patch(id, (e) =>
@@ -225,8 +207,8 @@ export function EnquiryProvider({ children }: { children: ReactNode }) {
   const resetDemo = useCallback(() => setStore(resetEnquiryStore()), [])
 
   const value = useMemo<EnquiryContextValue>(
-    () => ({ enquiries: store.enquiries, getEnquiry, createEnquiry, updateEnquiry, logActivity, scheduleFollowUp, completeFollowUp, markQualified, markFranchised, markLost, resetDemo }),
-    [store.enquiries, getEnquiry, createEnquiry, updateEnquiry, logActivity, scheduleFollowUp, completeFollowUp, markQualified, markFranchised, markLost, resetDemo],
+    () => ({ enquiries: store.enquiries, getEnquiry, createEnquiry, updateEnquiry, logActivity, scheduleFollowUp, completeFollowUp, markFranchised, markLost, resetDemo }),
+    [store.enquiries, getEnquiry, createEnquiry, updateEnquiry, logActivity, scheduleFollowUp, completeFollowUp, markFranchised, markLost, resetDemo],
   )
 
   return <EnquiryContext.Provider value={value}>{children}</EnquiryContext.Provider>

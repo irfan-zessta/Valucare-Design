@@ -19,8 +19,8 @@ import type { BusinessSource, Enquiry, ProductType } from '../../domain/types'
 const SOURCES: BusinessSource[] = ['Direct', 'Agent', 'Broker']
 const PRODUCTS: ProductType[] = ['HMO', 'TPA']
 
-/** A lead is still "active" (worth deduping against) while new or qualified. */
-const isActiveLead = (e: Enquiry) => e.status === 'new' || e.status === 'qualified'
+/** A lead is still "active" (worth deduping against) while new. */
+const isActiveLead = (e: Enquiry) => e.status === 'new'
 
 export function NewEnquiryForm({
   onCreated,
@@ -95,7 +95,7 @@ export function NewEnquiryForm({
         label: 'Active leads',
         options: enquiryMatches.slice(0, 5).map((e) => ({
           value: `/sales/enquiries/${e.id}`,
-          label: suggestRow(e.companyName, `${e.status === 'qualified' ? 'Qualified lead' : 'New lead'} · ${e.id}`),
+          label: suggestRow(e.companyName, `New lead · ${e.id}`),
         })),
       })
     }
