@@ -24,11 +24,12 @@ export function NewEnquiryModal({
       onCancel={onClose}
       footer={null}
       title={title}
-      width={760}
+      width={920}
+      centered
       destroyOnHidden
       mask={{ closable: false }}
     >
-      <Typography.Paragraph type="secondary" style={{ marginBottom: 20 }}>
+      <Typography.Paragraph type="secondary" style={{ marginBottom: 16 }}>
         Enter the company name. Any existing enquiry or case with a matching name is flagged so you
         don’t log a duplicate.
       </Typography.Paragraph>

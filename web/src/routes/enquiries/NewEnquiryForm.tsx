@@ -9,7 +9,7 @@
 // ===========================================================================
 import { useMemo, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { AutoComplete, Button, Col, Divider, Form, Input, Row, Select, Typography } from 'antd'
+import { AutoComplete, Button, Col, Form, Input, Row, Select } from 'antd'
 import { useCases } from '../../state/CaseProvider'
 import { useEnquiries } from '../../state/EnquiryProvider'
 import { shortNameFrom } from '../../domain/sampleData'
@@ -187,23 +187,24 @@ export function NewEnquiryForm({
         </AutoComplete>
       </Form.Item>
 
-      <Row gutter={16}>
-        <Col xs={24} sm={12}>
-          <Form.Item label="Business source">
-            <Select value={source} onChange={changeSource} options={SOURCES.map((s) => ({ value: s, label: s }))} />
-          </Form.Item>
-        </Col>
-        <Col xs={24} sm={12}>
-          <Form.Item label="Product interest">
-            <Select value={product} onChange={(v) => setProduct(v)} options={PRODUCTS.map((p) => ({ value: p, label: p }))} />
-          </Form.Item>
-        </Col>
-      </Row>
+      <Row gutter={24}>
+        {/* Left column — lead basics + company address. */}
+        <Col xs={24} md={12}>
+          <Row gutter={16}>
+            <Col span={12}>
+              <Form.Item label="Business source">
+                <Select value={source} onChange={changeSource} options={SOURCES.map((s) => ({ value: s, label: s }))} />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item label="Product interest">
+                <Select value={product} onChange={(v) => setProduct(v)} options={PRODUCTS.map((p) => ({ value: p, label: p }))} />
+              </Form.Item>
+            </Col>
+          </Row>
 
-      {/* Intermediary — only when the source is Agent or Broker. */}
-      {isIntermediary && (
-        <Row gutter={16}>
-          <Col xs={24}>
+          {/* Intermediary — only when the source is Agent or Broker. */}
+          {isIntermediary && (
             <Form.Item label={`${source} name`}>
               <Select
                 showSearch
@@ -215,63 +216,50 @@ export function NewEnquiryForm({
                 optionFilterProp="label"
               />
             </Form.Item>
-          </Col>
-        </Row>
-      )}
+          )}
 
-      <Divider style={{ margin: '4px 0 16px' }} />
-      <Typography.Text type="secondary" style={{ fontSize: 13 }}>Company address (optional)</Typography.Text>
-      <Form.Item label="Address" style={{ marginTop: 8, marginBottom: 12 }}>
-        <Input value={addrLine1} onChange={(e) => setAddrLine1(e.target.value)} placeholder="Street, building, barangay" />
-      </Form.Item>
-      <Row gutter={16}>
-        <Col xs={24} sm={12}>
-          <Form.Item label="City / Municipality">
-            <Input value={addrCity} onChange={(e) => setAddrCity(e.target.value)} />
+          <Form.Item label="Company address (optional)" style={{ marginBottom: 12 }}>
+            <Input value={addrLine1} onChange={(e) => setAddrLine1(e.target.value)} placeholder="Street, building, barangay" />
           </Form.Item>
+          <Row gutter={16}>
+            <Col span={12}>
+              <Form.Item label="City / Municipality">
+                <Input value={addrCity} onChange={(e) => setAddrCity(e.target.value)} />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item label="Province">
+                <Input value={addrProvince} onChange={(e) => setAddrProvince(e.target.value)} />
+              </Form.Item>
+            </Col>
+          </Row>
+          <Row gutter={16}>
+            <Col span={12}>
+              <Form.Item label="Region">
+                <Input value={addrRegion} onChange={(e) => setAddrRegion(e.target.value)} />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item label="Postal code">
+                <Input value={addrPostal} onChange={(e) => setAddrPostal(e.target.value)} />
+              </Form.Item>
+            </Col>
+          </Row>
         </Col>
-        <Col xs={24} sm={12}>
-          <Form.Item label="Province">
-            <Input value={addrProvince} onChange={(e) => setAddrProvince(e.target.value)} />
-          </Form.Item>
-        </Col>
-      </Row>
-      <Row gutter={16}>
-        <Col xs={24} sm={12}>
-          <Form.Item label="Region">
-            <Input value={addrRegion} onChange={(e) => setAddrRegion(e.target.value)} />
-          </Form.Item>
-        </Col>
-        <Col xs={24} sm={12}>
-          <Form.Item label="Postal code">
-            <Input value={addrPostal} onChange={(e) => setAddrPostal(e.target.value)} />
-          </Form.Item>
-        </Col>
-      </Row>
-      <Divider style={{ margin: '4px 0 16px' }} />
 
-      <Row gutter={16}>
-        <Col xs={24} sm={12}>
+        {/* Right column — contact + notes. */}
+        <Col xs={24} md={12}>
           <Form.Item label="Contact name (optional)">
             <Input value={contactName} onChange={(e) => setContactName(e.target.value)} />
           </Form.Item>
-        </Col>
-        <Col xs={24} sm={12}>
           <Form.Item label="Contact email (optional)">
             <Input type="email" value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} />
           </Form.Item>
-        </Col>
-      </Row>
-
-      <Row gutter={16}>
-        <Col xs={24} sm={12}>
           <Form.Item label="Contact phone (optional)">
             <Input value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} />
           </Form.Item>
-        </Col>
-        <Col xs={24} sm={12}>
           <Form.Item label="Notes (optional)">
-            <Input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="What is the lead asking about?" />
+            <Input.TextArea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="What is the lead asking about?" />
           </Form.Item>
         </Col>
       </Row>
