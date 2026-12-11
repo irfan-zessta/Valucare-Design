@@ -172,6 +172,9 @@ export function NewEnquiryForm({
         handleCreate()
       }}
     >
+      {/* Fields scroll inside the card — expanding the address no longer grows
+          the modal past the viewport; only this region scrolls. */}
+      <div style={{ maxHeight: '56vh', overflowY: 'auto', paddingRight: 8, marginRight: -8 }}>
       {/* Company name — full width, with the dedupe hint underneath. */}
       <Form.Item
         label="Company name"
@@ -312,11 +315,13 @@ export function NewEnquiryForm({
         </Col>
       </Row>
 
-      <Form.Item label={<span>Notes <Typography.Text type="secondary">(optional)</Typography.Text></span>}>
+      <Form.Item label={<span>Notes <Typography.Text type="secondary">(optional)</Typography.Text></span>} style={{ marginBottom: 0 }}>
         <Input.TextArea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="What is the lead asking about?" />
       </Form.Item>
+      </div>
 
-      <Form.Item style={{ marginBottom: 0, textAlign: 'right' }}>
+      {/* Footer stays pinned below the scroll region. */}
+      <Form.Item style={{ marginBottom: 0, marginTop: 16, paddingTop: 16, borderTop: '1px solid #f0f0f0', textAlign: 'right' }}>
         {onCancel && (
           <Button onClick={onCancel} style={{ marginInlineEnd: 8 }}>
             Cancel
