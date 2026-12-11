@@ -26,7 +26,10 @@ import {
   PlusOutlined,
 } from '@ant-design/icons'
 import dayjs from 'dayjs'
+import { useNavigate } from 'react-router-dom'
+import { LinkOutlined } from '@ant-design/icons'
 import { useCases } from '../../state/CaseProvider'
+import { useLeads } from '../../state/LeadProvider'
 import { useActiveUser } from '../../state/ActiveUserProvider'
 import { roleLabel } from '../../domain/access'
 import { withEvent } from '../../domain/caseHistory'
@@ -253,8 +256,13 @@ function reqLabel(label: string) {
 
 export function CreateFranchise({ c }: { c: Case }) {
   const { patchCase } = useCases()
+  const { leads } = useLeads()
   const { user, can } = useActiveUser()
   const { message } = App.useApp()
+  const navigate = useNavigate()
+  // The lead this franchise was created from, so Sales can jump back to the lead
+  // and its full activity history (nothing captured before conversion is lost).
+  const originatingLead = leads.find((l) => l.caseId === c.id)
   const [f, setF] = useState<FormState>(() => initialForm(c))
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [submitted, setSubmitted] = useState(false)
@@ -1003,6 +1011,22 @@ export function CreateFranchise({ c }: { c: Case }) {
 
   return (
     <div ref={topRef}>
+      {originatingLead && (
+        <Alert
+          type="info"
+          showIcon
+          icon={<LinkOutlined />}
+          style={{ marginBottom: 16 }}
+          title="Created from a lead"
+          description={<>This franchise was converted from lead <b>{originatingLead.companyName}</b> ({originatingLead.enquiryId}). Its full activity history stays available on the lead.</>}
+          action={
+            <Button size="small" onClick={() => navigate(`/sales/enquiries/${originatingLead.enquiryId}`)}>
+              Open lead
+            </Button>
+          }
+        />
+      )}
+
       <div className="app-franchise-upload">
         <Spin spinning={capturing} tip="Reading the franchise form…">
           <Upload.Dragger

@@ -4,7 +4,7 @@
 // from the first visit. Each carries a creation activity and a follow-up chosen
 // to exercise the dashboard's "Overdue / Due today / No follow-up" states.
 // ===========================================================================
-import type { Enquiry, EnquiryActivity, EnquiryActivityType } from './types'
+import type { Address, Enquiry, EnquiryActivity, EnquiryActivityType } from './types'
 import { shortNameFrom } from './sampleData'
 import { uid } from './ids'
 
@@ -29,6 +29,9 @@ export function makeActivity(
 interface SeedOpts {
   contactEmail?: string
   contactPhone?: string
+  address?: Address
+  intermediaryId?: string
+  intermediaryName?: string
   notes?: string
   /** Days from now for the next follow-up; omit for "no follow-up scheduled". */
   followUpInDays?: number
@@ -48,7 +51,7 @@ function seed(
 ): Enquiry {
   const createdAt = iso(-loggedDaysAgo)
   const activities: EnquiryActivity[] = [
-    makeActivity('System', createdAt, `Enquiry created for ${companyName}.`, 'Demo Admin', 'created'),
+    makeActivity('System', createdAt, `Lead created for ${companyName}.`, 'Demo Admin', 'created'),
     ...(opts.extra ?? []),
   ]
   if (opts.followUpInDays !== undefined) {
@@ -66,8 +69,11 @@ function seed(
     contactName,
     contactEmail: opts.contactEmail,
     contactPhone: opts.contactPhone,
+    address: opts.address,
+    intermediaryId: opts.intermediaryId,
+    intermediaryName: opts.intermediaryName,
     notes: opts.notes,
-    status: 'open',
+    status: 'new',
     createdAt,
     updatedAt: lastAt,
     activities,
@@ -82,6 +88,7 @@ export function seedEnquiries(): { enquiries: Enquiry[]; nextSeq: number } {
     seed(1, 'Liwayway Manufacturing Inc.', 'HMO', 'Direct', 'Carmela Dizon', 6, {
       contactEmail: 'carmela.dizon@liwayway.example',
       contactPhone: '+63 917 555 0142',
+      address: { line1: '18 Export Processing Zone', city: 'Rosario', province: 'Cavite', region: 'CALABARZON', postalCode: '4106' },
       notes: 'Asked about family coverage for ~120 staff.',
       followUpInDays: -2,
       followUpAction: 'Send HMO options deck.',
@@ -90,6 +97,9 @@ export function seedEnquiries(): { enquiries: Enquiry[]; nextSeq: number } {
     // Due today.
     seed(2, 'Bagong Silang Transport Co.', 'TPA', 'Broker', 'Ramon Villa', 4, {
       contactEmail: 'ramon.villa@bstransport.example',
+      address: { line1: '55 North Diversion Rd.', city: 'Caloocan City', province: 'Metro Manila', region: 'NCR', postalCode: '1400' },
+      intermediaryId: 'BRK-0001',
+      intermediaryName: 'Pioneer Insurance Brokers',
       notes: 'Broker-referred; wants a comparison vs current provider.',
       followUpInDays: 0,
       followUpAction: 'Call broker to confirm census.',
@@ -97,6 +107,9 @@ export function seedEnquiries(): { enquiries: Enquiry[]; nextSeq: number } {
     }),
     // No follow-up scheduled.
     seed(3, 'Dagatan Seafoods Corp.', 'HMO', 'Agent', 'Agnes Soriano', 10, {
+      address: { line1: '7 Baywalk Ave.', city: 'Lucena City', province: 'Quezon', region: 'CALABARZON', postalCode: '4301' },
+      intermediaryId: 'AGT-0001',
+      intermediaryName: 'Marisol Reyes',
       notes: 'Agent-referred. Early interest only.',
     }),
   ]

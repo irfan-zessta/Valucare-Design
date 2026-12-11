@@ -14,8 +14,9 @@ import { formatDate } from '../../lib/format'
 import { NewEnquiryModal } from './NewEnquiryModal'
 
 const STATUS_TAG: Record<Enquiry['status'], { color: string; label: string }> = {
-  open: { color: 'processing', label: 'Open' },
-  converted: { color: 'success', label: 'Converted' },
+  new: { color: 'blue', label: 'New' },
+  qualified: { color: 'gold', label: 'Qualified' },
+  franchised: { color: 'green', label: 'Franchised' },
   lost: { color: 'default', label: 'Lost' },
 }
 
@@ -59,7 +60,7 @@ export default function EnquiriesList() {
       align: 'right',
       render: (_, e) => (
         <Button type="link" style={{ paddingInline: 0 }} onClick={() => open(e)}>
-          {e.status === 'open' ? 'Review' : 'View'}
+          {e.status === 'new' || e.status === 'qualified' ? 'Review' : 'View'}
         </Button>
       ),
     },

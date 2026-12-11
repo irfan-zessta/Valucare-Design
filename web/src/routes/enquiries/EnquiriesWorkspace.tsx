@@ -35,15 +35,17 @@ function segLabel(text: string, n: number) {
 
 interface UiState {
   search: string
-  /** Driven by the status tabs: 'all' | 'open' (In progress) | 'lost'. */
+  /** Driven by the status tabs: 'all' | 'new' | 'qualified' | 'franchised' | 'lost'. */
   status: string
   source?: string
   followUp?: string // bucket
 }
 
-/** Normalise any stored/legacy status to the three supported tabs. */
+const STATUS_TABS = ['all', 'new', 'qualified', 'franchised', 'lost']
+
+/** Normalise any stored/legacy status to a supported tab. */
 function normaliseStatus(s: unknown): string {
-  return s === 'all' || s === 'lost' ? s : 'open'
+  return typeof s === 'string' && STATUS_TABS.includes(s) ? s : 'all'
 }
 
 function loadUi(): UiState {
@@ -61,12 +63,13 @@ function loadUi(): UiState {
   } catch {
     // ignore
   }
-  return { search: '', status: 'open', source: undefined, followUp: undefined }
+  return { search: '', status: 'all', source: undefined, followUp: undefined }
 }
 
 const STATUS_TAG: Record<Enquiry['status'], { color: string; label: string }> = {
-  open: { color: 'processing', label: 'Open' },
-  converted: { color: 'success', label: 'Converted' },
+  new: { color: 'blue', label: 'New' },
+  qualified: { color: 'gold', label: 'Qualified' },
+  franchised: { color: 'green', label: 'Franchised' },
   lost: { color: 'default', label: 'Lost' },
 }
 
@@ -115,7 +118,9 @@ export function useEnquiriesWorkspace() {
 
   const counts = useMemo(() => ({
     all: base.length,
-    open: base.filter((e) => e.status === 'open').length,
+    new: base.filter((e) => e.status === 'new').length,
+    qualified: base.filter((e) => e.status === 'qualified').length,
+    franchised: base.filter((e) => e.status === 'franchised').length,
     lost: base.filter((e) => e.status === 'lost').length,
   }), [base])
 
@@ -185,9 +190,13 @@ export function useEnquiriesWorkspace() {
 
   const emptyDescription = ui.status === 'lost'
     ? 'No lost leads.'
-    : ui.status === 'all'
-      ? 'No leads yet. Add one with “New Lead”.'
-      : 'No leads in progress. Add one with “New Lead”.'
+    : ui.status === 'new'
+      ? 'No new leads. Add one with “New Lead”.'
+      : ui.status === 'qualified'
+        ? 'No qualified leads yet. Mark a lead Qualified from its detail page.'
+        : ui.status === 'franchised'
+          ? 'No franchised leads yet.'
+          : 'No leads yet. Add one with “New Lead”.'
 
   // Lifecycle view selector — the same Segmented "tab card" the case list uses,
   // continued here so Leads read identically. Placed on the left of the list bar.
@@ -198,7 +207,9 @@ export function useEnquiriesWorkspace() {
       onChange={(v) => setUi((s) => ({ ...s, status: String(v) }))}
       options={[
         { value: 'all', label: segLabel('All', counts.all) },
-        { value: 'open', label: segLabel('In progress', counts.open) },
+        { value: 'new', label: segLabel('New', counts.new) },
+        { value: 'qualified', label: segLabel('Qualified', counts.qualified) },
+        { value: 'franchised', label: segLabel('Franchised', counts.franchised) },
         { value: 'lost', label: segLabel('Lost', counts.lost) },
       ]}
       aria-label="Filter leads by status"

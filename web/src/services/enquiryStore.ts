@@ -6,9 +6,9 @@
 import type { Enquiry } from '../domain/types'
 import { seedEnquiries } from '../domain/sampleEnquiries'
 
-// v2: enquiries now carry an activity timeline + follow-up fields, so the seed
-// shape changed — bump the key to re-seed the richer sample set.
-const STORE_KEY = 'hms4-enquiries:v2'
+// v3: the lead lifecycle changed (new → qualified → franchised) and leads now
+// carry a company address + linked agent/broker — bump the key to re-seed.
+const STORE_KEY = 'hms4-enquiries:v3'
 
 export interface EnquiryStoreShape {
   enquiries: Enquiry[]

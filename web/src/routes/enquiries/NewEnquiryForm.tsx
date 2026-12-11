@@ -9,14 +9,18 @@
 // ===========================================================================
 import { useMemo, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { AutoComplete, Button, Col, Form, Input, Row, Select } from 'antd'
+import { AutoComplete, Button, Col, Divider, Form, Input, Row, Select, Typography } from 'antd'
 import { useCases } from '../../state/CaseProvider'
 import { useEnquiries } from '../../state/EnquiryProvider'
 import { shortNameFrom } from '../../domain/sampleData'
+import { intermediariesForSource } from '../../domain/intermediaries'
 import type { BusinessSource, Enquiry, ProductType } from '../../domain/types'
 
 const SOURCES: BusinessSource[] = ['Direct', 'Agent', 'Broker']
 const PRODUCTS: ProductType[] = ['HMO', 'TPA']
+
+/** A lead is still "active" (worth deduping against) while new or qualified. */
+const isActiveLead = (e: Enquiry) => e.status === 'new' || e.status === 'qualified'
 
 export function NewEnquiryForm({
   onCreated,
@@ -37,16 +41,38 @@ export function NewEnquiryForm({
   const [contactName, setContactName] = useState('')
   const [contactEmail, setContactEmail] = useState('')
   const [contactPhone, setContactPhone] = useState('')
+  // Company address — reuses the franchise address structure (line1 / city /
+  // province / region / postal code) so it carries straight into conversion.
+  const [addrLine1, setAddrLine1] = useState('')
+  const [addrCity, setAddrCity] = useState('')
+  const [addrProvince, setAddrProvince] = useState('')
+  const [addrRegion, setAddrRegion] = useState('')
+  const [addrPostal, setAddrPostal] = useState('')
+  // Linked agent/broker — only for an Agent/Broker source.
+  const [intermediaryId, setIntermediaryId] = useState<string | undefined>(undefined)
   const [notes, setNotes] = useState('')
   const [nameInvalid, setNameInvalid] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+
+  const isIntermediary = source === 'Agent' || source === 'Broker'
+  const intermediaryOptions = useMemo(
+    () => intermediariesForSource(source).map((m) => ({ value: m.id, label: `${m.name} · ${m.licenseNo}` })),
+    [source],
+  )
+
+  // Switching source clears a now-irrelevant intermediary (Direct, or a change
+  // between Agent/Broker whose master lists differ).
+  function changeSource(next: BusinessSource) {
+    setSource(next)
+    setIntermediaryId(undefined)
+  }
 
   const q = name.trim().toLowerCase()
   const enquiryMatches = useMemo(
     () =>
       q.length < 2
         ? []
-        : enquiries.filter((e) => e.status === 'open' && e.companyName.toLowerCase().includes(q)),
+        : enquiries.filter((e) => isActiveLead(e) && e.companyName.toLowerCase().includes(q)),
     [enquiries, q],
   )
   const caseMatches = useMemo(
@@ -66,10 +92,10 @@ export function NewEnquiryForm({
     const groups: { label: string; options: { value: string; label: ReactNode }[] }[] = []
     if (enquiryMatches.length) {
       groups.push({
-        label: 'Open enquiries',
+        label: 'Active leads',
         options: enquiryMatches.slice(0, 5).map((e) => ({
           value: `/sales/enquiries/${e.id}`,
-          label: suggestRow(e.companyName, `Open enquiry · ${e.id}`),
+          label: suggestRow(e.companyName, `${e.status === 'qualified' ? 'Qualified lead' : 'New lead'} · ${e.id}`),
         })),
       })
     }
@@ -97,6 +123,8 @@ export function NewEnquiryForm({
       return
     }
     setSubmitting(true)
+    const hasAddress = [addrLine1, addrCity, addrProvince, addrRegion, addrPostal].some((v) => v.trim())
+    const master = isIntermediary ? intermediariesForSource(source).find((m) => m.id === intermediaryId) : undefined
     const created = createEnquiry({
       companyName: name.trim(),
       shortName: shortNameFrom(name.trim()),
@@ -105,6 +133,17 @@ export function NewEnquiryForm({
       contactName: contactName.trim() || undefined,
       contactEmail: contactEmail.trim() || undefined,
       contactPhone: contactPhone.trim() || undefined,
+      address: hasAddress
+        ? {
+            line1: addrLine1.trim(),
+            city: addrCity.trim(),
+            province: addrProvince.trim(),
+            region: addrRegion.trim(),
+            postalCode: addrPostal.trim(),
+          }
+        : undefined,
+      intermediaryId: master?.id,
+      intermediaryName: master?.name,
       notes: notes.trim() || undefined,
     })
     onCreated(created)
@@ -151,7 +190,7 @@ export function NewEnquiryForm({
       <Row gutter={16}>
         <Col xs={24} sm={12}>
           <Form.Item label="Business source">
-            <Select value={source} onChange={(v) => setSource(v)} options={SOURCES.map((s) => ({ value: s, label: s }))} />
+            <Select value={source} onChange={changeSource} options={SOURCES.map((s) => ({ value: s, label: s }))} />
           </Form.Item>
         </Col>
         <Col xs={24} sm={12}>
@@ -160,6 +199,56 @@ export function NewEnquiryForm({
           </Form.Item>
         </Col>
       </Row>
+
+      {/* Intermediary — only when the source is Agent or Broker. */}
+      {isIntermediary && (
+        <Row gutter={16}>
+          <Col xs={24}>
+            <Form.Item label={`${source} name`}>
+              <Select
+                showSearch
+                allowClear
+                placeholder={`Search for the ${source.toLowerCase()}`}
+                value={intermediaryId}
+                onChange={(v) => setIntermediaryId(v)}
+                options={intermediaryOptions}
+                optionFilterProp="label"
+              />
+            </Form.Item>
+          </Col>
+        </Row>
+      )}
+
+      <Divider style={{ margin: '4px 0 16px' }} />
+      <Typography.Text type="secondary" style={{ fontSize: 13 }}>Company address (optional)</Typography.Text>
+      <Form.Item label="Address" style={{ marginTop: 8, marginBottom: 12 }}>
+        <Input value={addrLine1} onChange={(e) => setAddrLine1(e.target.value)} placeholder="Street, building, barangay" />
+      </Form.Item>
+      <Row gutter={16}>
+        <Col xs={24} sm={12}>
+          <Form.Item label="City / Municipality">
+            <Input value={addrCity} onChange={(e) => setAddrCity(e.target.value)} />
+          </Form.Item>
+        </Col>
+        <Col xs={24} sm={12}>
+          <Form.Item label="Province">
+            <Input value={addrProvince} onChange={(e) => setAddrProvince(e.target.value)} />
+          </Form.Item>
+        </Col>
+      </Row>
+      <Row gutter={16}>
+        <Col xs={24} sm={12}>
+          <Form.Item label="Region">
+            <Input value={addrRegion} onChange={(e) => setAddrRegion(e.target.value)} />
+          </Form.Item>
+        </Col>
+        <Col xs={24} sm={12}>
+          <Form.Item label="Postal code">
+            <Input value={addrPostal} onChange={(e) => setAddrPostal(e.target.value)} />
+          </Form.Item>
+        </Col>
+      </Row>
+      <Divider style={{ margin: '4px 0 16px' }} />
 
       <Row gutter={16}>
         <Col xs={24} sm={12}>
@@ -189,7 +278,7 @@ export function NewEnquiryForm({
 
       <Form.Item style={{ marginBottom: 0, textAlign: 'right' }}>
         <Button type="primary" htmlType="submit" loading={submitting}>
-          Log enquiry
+          Log lead
         </Button>
       </Form.Item>
     </Form>

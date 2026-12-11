@@ -11,7 +11,7 @@ import { enquiryId } from '../domain/sampleEnquiries'
 import { uid } from '../domain/ids'
 import { loadEnquiryStore, saveEnquiryStore, resetEnquiryStore, type EnquiryStoreShape } from '../services/enquiryStore'
 
-/** The basic company details captured when creating an enquiry. */
+/** The basic company details captured when creating an enquiry (lead). */
 export interface EnquiryDraft {
   companyName: string
   shortName: string
@@ -20,12 +20,26 @@ export interface EnquiryDraft {
   contactName?: string
   contactEmail?: string
   contactPhone?: string
+  address?: Enquiry['address']
+  intermediaryId?: string
+  intermediaryName?: string
   notes?: string
 }
 
-/** The editable subset of an enquiry (business details, contact and notes). */
+/** The editable subset of a lead (business details, address, intermediary, contact, notes). */
 export type EnquiryEdit = Partial<
-  Pick<Enquiry, 'businessSource' | 'productType' | 'contactName' | 'contactEmail' | 'contactPhone' | 'notes'>
+  Pick<
+    Enquiry,
+    | 'businessSource'
+    | 'productType'
+    | 'contactName'
+    | 'contactEmail'
+    | 'contactPhone'
+    | 'address'
+    | 'intermediaryId'
+    | 'intermediaryName'
+    | 'notes'
+  >
 >
 
 /** A manual activity logged from the Log activity drawer. */
@@ -50,9 +64,11 @@ interface EnquiryContextValue {
   scheduleFollowUp: (id: string, followUp: { date: string; action?: string }, by?: string) => void
   /** Clear the current follow-up (completed) and record it on the timeline. */
   completeFollowUp: (id: string, by?: string) => void
-  /** Mark an enquiry converted and link it to the lead it produced. */
-  convertEnquiry: (id: string, leadId: string, by?: string) => void
-  /** Mark an open enquiry as lost with a reason (no longer being pursued). */
+  /** Explicitly mark a new lead as Qualified after assessing the opportunity. */
+  markQualified: (id: string, by?: string) => void
+  /** Mark a lead Franchised once its franchise record exists; links the two. */
+  markFranchised: (id: string, leadId: string, by?: string) => void
+  /** Mark a lead as lost with a reason (no longer being pursued). */
   markLost: (id: string, reason: string, by?: string) => void
   resetDemo: () => void
 }
@@ -93,11 +109,14 @@ export function EnquiryProvider({ children }: { children: ReactNode }) {
         contactName: draft.contactName,
         contactEmail: draft.contactEmail,
         contactPhone: draft.contactPhone,
+        address: draft.address,
+        intermediaryId: draft.intermediaryId,
+        intermediaryName: draft.intermediaryName,
         notes: draft.notes,
-        status: 'open',
+        status: 'new',
         createdAt: now,
         updatedAt: now,
-        activities: [activity('System', now, `Enquiry created for ${draft.companyName}.`, DEFAULT_ACTOR, 'created')],
+        activities: [activity('System', now, `Lead created for ${draft.companyName}.`, DEFAULT_ACTOR, 'created')],
       }
       return { enquiries: [created, ...prev.enquiries], nextSeq: prev.nextSeq + 1 }
     })
@@ -109,7 +128,7 @@ export function EnquiryProvider({ children }: { children: ReactNode }) {
       patch(id, (e) => ({
         ...e,
         ...changes,
-        activities: [...(e.activities ?? []), activity('System', new Date().toISOString(), 'Enquiry details updated.', by, 'activity')],
+        activities: [...(e.activities ?? []), activity('System', new Date().toISOString(), 'Lead details updated.', by, 'activity')],
       }))
     },
     [patch],
@@ -157,16 +176,32 @@ export function EnquiryProvider({ children }: { children: ReactNode }) {
     [patch],
   )
 
-  const convertEnquiry = useCallback(
+  const markQualified = useCallback(
+    (id: string, by = DEFAULT_ACTOR) => {
+      patch(id, (e) =>
+        // Only a new lead can be qualified; re-qualifying is a no-op.
+        e.status !== 'new'
+          ? e
+          : {
+              ...e,
+              status: 'qualified',
+              activities: [...(e.activities ?? []), activity('System', new Date().toISOString(), 'Lead marked as Qualified after assessing the opportunity.', by, 'qualified')],
+            },
+      )
+    },
+    [patch],
+  )
+
+  const markFranchised = useCallback(
     (id: string, leadId: string, by = DEFAULT_ACTOR) => {
       patch(id, (e) =>
-        e.status === 'converted'
+        e.status === 'franchised'
           ? { ...e, convertedLeadId: e.convertedLeadId ?? leadId }
           : {
               ...e,
-              status: 'converted',
+              status: 'franchised',
               convertedLeadId: leadId,
-              activities: [...(e.activities ?? []), activity('System', new Date().toISOString(), `Converted to lead ${leadId}. Company, contact, source, product interest and notes carried forward.`, by, 'converted')],
+              activities: [...(e.activities ?? []), activity('System', new Date().toISOString(), `Franchise created from this lead (${leadId}). Company, address, contact, source, linked agent/broker and notes carried forward.`, by, 'franchised')],
             },
       )
     },
@@ -190,8 +225,8 @@ export function EnquiryProvider({ children }: { children: ReactNode }) {
   const resetDemo = useCallback(() => setStore(resetEnquiryStore()), [])
 
   const value = useMemo<EnquiryContextValue>(
-    () => ({ enquiries: store.enquiries, getEnquiry, createEnquiry, updateEnquiry, logActivity, scheduleFollowUp, completeFollowUp, convertEnquiry, markLost, resetDemo }),
-    [store.enquiries, getEnquiry, createEnquiry, updateEnquiry, logActivity, scheduleFollowUp, completeFollowUp, convertEnquiry, markLost, resetDemo],
+    () => ({ enquiries: store.enquiries, getEnquiry, createEnquiry, updateEnquiry, logActivity, scheduleFollowUp, completeFollowUp, markQualified, markFranchised, markLost, resetDemo }),
+    [store.enquiries, getEnquiry, createEnquiry, updateEnquiry, logActivity, scheduleFollowUp, completeFollowUp, markQualified, markFranchised, markLost, resetDemo],
   )
 
   return <EnquiryContext.Provider value={value}>{children}</EnquiryContext.Provider>

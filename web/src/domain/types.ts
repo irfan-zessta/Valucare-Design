@@ -916,12 +916,15 @@ export interface Case {
 
 // --- Enquiries ---------------------------------------------------------------
 //
-// An enquiry is the first touchpoint: basic company details captured before any
-// lead or franchise exists. Sales tracks it, logs activity against it, and
-// converts a qualified enquiry into a LEAD (see domain/lead.ts). A converted
-// enquiry links to the lead it produced; a lost enquiry records a reason.
+// An enquiry IS the lead: basic company details captured before a franchise
+// exists. Sales tracks it, logs activity against it, explicitly QUALIFIES it
+// after assessing the opportunity, then CONVERTS it to a franchise. The lead
+// becomes 'franchised' only once the franchise record has been created (it links
+// to the lead it produced). A lost lead records a reason.
+//
+// Lifecycle: new → (log activity) → qualified → (convert) → franchised | lost.
 
-export type EnquiryStatus = 'open' | 'converted' | 'lost'
+export type EnquiryStatus = 'new' | 'qualified' | 'franchised' | 'lost'
 
 /** A manual or system-logged event on an enquiry's timeline. */
 export type EnquiryActivityType = 'Call' | 'Email' | 'Meeting' | 'Message' | 'Note' | 'System'
@@ -936,7 +939,7 @@ export interface EnquiryActivity {
   /** Who logged it. */
   by: string
   /** Distinguishes manual activity from key system events for subtle styling. */
-  kind: 'activity' | 'created' | 'follow-up' | 'converted' | 'lost'
+  kind: 'activity' | 'created' | 'follow-up' | 'qualified' | 'converted' | 'franchised' | 'lost'
 }
 
 export interface Enquiry {
@@ -948,6 +951,11 @@ export interface Enquiry {
   contactName?: string
   contactEmail?: string
   contactPhone?: string
+  /** Company address captured on the lead; carried into the franchise form. */
+  address?: Address
+  /** Linked agent/broker when the source is Agent or Broker (id + display name). */
+  intermediaryId?: string
+  intermediaryName?: string
   notes?: string
   status: EnquiryStatus
   createdAt: string
@@ -957,7 +965,7 @@ export interface Enquiry {
   /** The next scheduled follow-up, if any. */
   nextFollowUpDate?: string // ISO date
   nextFollowUpAction?: string
-  /** The lead created when this enquiry was converted. */
+  /** The bridge lead record created when this enquiry was converted to a franchise. */
   convertedLeadId?: string
   /** Reason recorded when the enquiry was marked lost. */
   lostReason?: string

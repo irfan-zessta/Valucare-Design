@@ -41,15 +41,16 @@ export default function SalesDashboard() {
   const rows = useMemo(() => salesWorklist(role, cases), [role, cases])
   const deptLabel = departmentDisplay(roleDepartment(role)) || 'your team'
 
-  // Enquiry counts are kept separate from the case (lead/franchise) counts.
-  const openEnquiries = useMemo(() => enquiries.filter((e) => e.status === 'open').length, [enquiries])
-  // KPI cards for the New Enquiries tab — same layout as the case stats, but
-  // counting enquiries so the numbers match the list on that tab.
+  // Lead (enquiry) counts are kept separate from the case (franchise) counts.
+  // "Active" leads (new + qualified) are the ones Sales is still working.
+  const activeLeads = useMemo(() => enquiries.filter((e) => e.status === 'new' || e.status === 'qualified').length, [enquiries])
+  // KPI cards for the Leads tab — same layout as the case stats, but counting
+  // leads so the numbers match the list on that tab.
   const enquiryStats = useMemo(
     () => [
-      { key: 'total', title: 'Total leads', value: enquiries.length },
-      { key: 'open', title: 'In progress', value: enquiries.filter((e) => e.status === 'open').length },
-      { key: 'converted', title: 'Converted', value: enquiries.filter((e) => e.status === 'converted').length },
+      { key: 'new', title: 'New', value: enquiries.filter((e) => e.status === 'new').length },
+      { key: 'qualified', title: 'Qualified', value: enquiries.filter((e) => e.status === 'qualified').length },
+      { key: 'franchised', title: 'Franchised', value: enquiries.filter((e) => e.status === 'franchised').length },
       { key: 'lost', title: 'Lost', value: enquiries.filter((e) => e.status === 'lost').length },
     ],
     [enquiries],
@@ -339,8 +340,8 @@ export default function SalesDashboard() {
     }
   }, [navigate, role, can, rows, deptLabel])
 
-  // New Enquiries sits after the case tabs; its badge counts open enquiries
-  // only, separate from the case (lead/franchise) counts. Built outside the
+  // Leads sits after the case tabs; its badge counts active leads (new +
+  // qualified) only, separate from the case (franchise) counts. Built outside the
   // memo because its toolbar/content are fresh nodes tied to live state.
   const config: DashboardConfig<Case> = {
     ...baseConfig,
@@ -350,8 +351,8 @@ export default function SalesDashboard() {
             key: 'enquiries',
             label: (
               <span className="dash-tab">
-                Lead
-                <span className="dash-tab__count">{openEnquiries}</span>
+                Leads
+                <span className="dash-tab__count">{activeLeads}</span>
               </span>
             ),
             toolbar: enquiriesTab.toolbar,

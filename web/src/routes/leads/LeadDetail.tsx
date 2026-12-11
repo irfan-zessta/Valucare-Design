@@ -93,7 +93,7 @@ export default function LeadDetail() {
           {activities.length ? (
             <Timeline
               items={activities.map((a) => ({
-                color: a.kind === 'converted' ? 'green' : a.kind === 'follow-up' ? 'blue' : 'gray',
+                color: a.kind === 'converted' || a.kind === 'franchised' ? 'green' : a.kind === 'qualified' || a.kind === 'follow-up' ? 'blue' : 'gray',
                 content: (
                   <div>
                     <Text strong>{a.type === 'System' ? 'Update' : a.type}</Text>
@@ -112,7 +112,17 @@ export default function LeadDetail() {
           <Descriptions column={1} size="small" colon={false}
             items={[
               { key: 'source', label: 'Business source', children: lead.businessSource },
+              ...(lead.businessSource !== 'Direct'
+                ? [{ key: 'intermediary', label: `${lead.businessSource} name`, children: lead.intermediaryName || '—' }]
+                : []),
               { key: 'product', label: 'Product interest', children: lead.productType },
+              {
+                key: 'address',
+                label: 'Company address',
+                children: lead.address
+                  ? [lead.address.line1, lead.address.city, lead.address.province, lead.address.region, lead.address.postalCode].filter(Boolean).join(', ') || '—'
+                  : '—',
+              },
               { key: 'contact', label: 'Contact', children: lead.contactName || '—' },
               { key: 'email', label: 'Email', children: lead.contactEmail || '—' },
               { key: 'phone', label: 'Phone', children: lead.contactPhone || '—' },

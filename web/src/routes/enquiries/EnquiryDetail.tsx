@@ -17,9 +17,11 @@ import {
   Input, Modal, Result, Select, Tag, Timeline, Tooltip, Typography,
 } from 'antd'
 import {
+  ApartmentOutlined,
+  ArrowRightOutlined,
   CalendarOutlined, CheckCircleOutlined, CloseCircleOutlined, ContactsOutlined,
-  CopyOutlined, EditOutlined, FileAddOutlined, FileTextOutlined,
-  MailOutlined, MessageOutlined, PhoneOutlined, PlusOutlined, StopOutlined, TeamOutlined, UserOutlined,
+  CopyOutlined, EditOutlined, EnvironmentOutlined, FileAddOutlined, FileTextOutlined,
+  MailOutlined, MessageOutlined, PhoneOutlined, PlusOutlined, StopOutlined, TeamOutlined, TrophyOutlined, UserOutlined,
 } from '@ant-design/icons'
 import dayjs from 'dayjs'
 import { useEnquiries, type ActivityInput, type EnquiryEdit } from '../../state/EnquiryProvider'
@@ -28,6 +30,7 @@ import { useCases } from '../../state/CaseProvider'
 import { useActiveUser } from '../../state/ActiveUserProvider'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { companyFromLead } from '../../domain/lead'
+import { intermediariesForSource } from '../../domain/intermediaries'
 import { formatDate } from '../../lib/format'
 import type { Enquiry, EnquiryActivity, EnquiryActivityType } from '../../domain/types'
 import { consumeFailure } from '../../services/demoFailure'
@@ -36,8 +39,9 @@ import { simulate } from '../../services/mockClient'
 const { Text, Title, Paragraph } = Typography
 
 const STATUS_TAG: Record<Enquiry['status'], { color: string; label: string }> = {
-  open: { color: 'processing', label: 'Open' },
-  converted: { color: 'success', label: 'Converted' },
+  new: { color: 'blue', label: 'New' },
+  qualified: { color: 'gold', label: 'Qualified' },
+  franchised: { color: 'green', label: 'Franchised' },
   lost: { color: 'default', label: 'Lost' },
 }
 
@@ -66,7 +70,9 @@ function computeFollowUp(dateStr?: string): { scheduled: boolean; tone: 'empty' 
 /** Meaningful event title, keyed off the event kind (not the generic type). */
 function activityTitle(a: EnquiryActivity): string {
   switch (a.kind) {
-    case 'created': return 'Enquiry created'
+    case 'created': return 'Lead created'
+    case 'qualified': return 'Marked Qualified'
+    case 'franchised': return 'Franchise created'
     case 'converted': return 'Converted to lead'
     case 'lost': return 'Marked lost'
     case 'follow-up': return 'Follow-up updated'
@@ -77,7 +83,8 @@ function activityTitle(a: EnquiryActivity): string {
 /** Timeline dot: a semantic icon, tinted only where it carries real meaning. */
 function activityDot(a: EnquiryActivity): { node: ReactNode; tone: string } {
   if (a.kind === 'created') return { node: <FileAddOutlined />, tone: 'neutral' }
-  if (a.kind === 'converted') return { node: <CheckCircleOutlined />, tone: 'ok' }
+  if (a.kind === 'qualified') return { node: <TrophyOutlined />, tone: 'info' }
+  if (a.kind === 'franchised' || a.kind === 'converted') return { node: <CheckCircleOutlined />, tone: 'ok' }
   if (a.kind === 'lost') return { node: <CloseCircleOutlined />, tone: 'danger' }
   if (a.kind === 'follow-up') return { node: <CalendarOutlined />, tone: 'info' }
   return { node: ACTIVITY_ICON[a.type], tone: 'neutral' }
@@ -92,7 +99,7 @@ async function saveSim(): Promise<boolean> {
 
 export default function EnquiryDetail() {
   const { enquiryId = '' } = useParams()
-  const { getEnquiry, updateEnquiry, logActivity, convertEnquiry, markLost, scheduleFollowUp, completeFollowUp } = useEnquiries()
+  const { getEnquiry, updateEnquiry, logActivity, markQualified, markFranchised, markLost, scheduleFollowUp, completeFollowUp } = useEnquiries()
   const { createLeadFromEnquiry, getLeadByEnquiry, linkCase } = useLeads()
   const { createCase, getCase } = useCases()
   const { can } = useActiveUser()
@@ -106,6 +113,7 @@ export default function EnquiryDetail() {
   const [lostForm] = Form.useForm()
   const [followUpOpen, setFollowUpOpen] = useState(false)
   const [followUpForm] = Form.useForm()
+  const [qualifying, setQualifying] = useState(false)
   const [converting, setConverting] = useState(false)
 
   const enquiry = getEnquiry(enquiryId)
@@ -113,50 +121,78 @@ export default function EnquiryDetail() {
   if (!enquiry) {
     return (
       <div className="app-page" style={{ maxWidth: 720 }}>
-        <Result status="404" title="Enquiry not found" subTitle="This enquiry may have been removed."
+        <Result status="404" title="Lead not found" subTitle="This lead may have been removed."
           extra={<Button type="primary" onClick={() => navigate('/sales')}>Back to Sales</Button>} />
       </div>
     )
   }
 
   const tag = STATUS_TAG[enquiry.status]
-  const isOpen = enquiry.status === 'open'
-  const canEdit = isOpen && can('enquiries', 'edit')
-  const linkedLead = enquiry.convertedLeadId ? enquiry.convertedLeadId : getLeadByEnquiry(enquiry.id)?.id
+  const isNew = enquiry.status === 'new'
+  const isQualified = enquiry.status === 'qualified'
+  const isFranchised = enquiry.status === 'franchised'
+  // A lead is still worked (editable, activity-loggable) while new or qualified.
+  const isActive = isNew || isQualified
+  const canWork = can('enquiries', 'edit')
+  const canEdit = isActive && canWork
+  const linkedLead = getLeadByEnquiry(enquiry.id)
+  // The franchise case that already exists for this lead, if any.
+  const franchiseCaseId = linkedLead?.caseId && getCase(linkedLead.caseId) ? linkedLead.caseId : undefined
 
   function openLog(type: EnquiryActivityType) {
     setLogType(type)
     setDrawerOpen(true)
   }
 
-  // Convert to franchise — starts the New Business franchise creation process
-  // directly. The enquiry is carried forward to a lead (so its data and activity
-  // history stay linked and reviewable), a franchise case is seeded, and the user
-  // lands straight in the Create Franchise work area. Idempotent: a repeated
-  // conversion resolves to the same lead and case.
+  // Qualify — the explicit assessment step. It does NOT create anything; it only
+  // marks the lead ready to convert. Logging activity never does this on its own.
+  async function handleQualify() {
+    if (!enquiry || qualifying || !isNew) return
+    setQualifying(true)
+    const ok = await saveSim()
+    if (!ok) {
+      setQualifying(false)
+      message.error('Could not update the lead (simulated). It is unchanged — retry when ready.')
+      return
+    }
+    markQualified(enquiry.id)
+    setQualifying(false)
+    message.success('Lead marked as Qualified.')
+  }
+
+  // Convert to franchise — creates the franchise record from the qualified lead,
+  // links the two, and flips the lead to Franchised. Opening the prefilled form
+  // only happens once that record exists. Guarded + idempotent so repeated clicks
+  // never create a second franchise: if one is already linked we just open it.
+  function openFranchise() {
+    if (franchiseCaseId) navigate(`/cases/${franchiseCaseId}/create-franchise`)
+  }
+
   async function handleConvert() {
     if (!enquiry || converting) return
-    let lead = getLeadByEnquiry(enquiry.id)
-    const existingCaseId = lead?.caseId && getCase(lead.caseId) ? lead.caseId : undefined
-    if (existingCaseId) { navigate(`/cases/${existingCaseId}/create-franchise`); return }
+    // Already franchised / linked → open the existing franchise, never re-create.
+    if (franchiseCaseId) { openFranchise(); return }
+    if (!isQualified) return
 
     setConverting(true)
     const ok = await saveSim()
     if (!ok) {
       setConverting(false)
-      message.error('Could not start franchise creation (simulated). The enquiry is unchanged — retry when ready.')
+      message.error('Could not create the franchise (simulated). Your lead stays Qualified and its details are kept — retry when ready.')
       return
     }
-    // Carry the enquiry forward to a lead (links the enquiry) if not already done…
-    if (!lead) {
-      lead = createLeadFromEnquiry(enquiry)
-      convertEnquiry(enquiry.id, lead.id)
-    }
-    // …then seed the New Business franchise case and link it back to the lead.
-    const created = createCase(companyFromLead(lead))
+    // Carry the lead forward to the bridge record (idempotent per enquiry)…
+    const lead = getLeadByEnquiry(enquiry.id) ?? createLeadFromEnquiry(enquiry)
+    // …seed the New Business franchise case with everything prefilled…
+    const created = lead.caseId && getCase(lead.caseId) ? getCase(lead.caseId)! : createCase(companyFromLead(lead))
+    // …link both records and only now flip the lead to Franchised.
     linkCase(lead.id, created.id)
+    markFranchised(enquiry.id, lead.id)
     setConverting(false)
-    message.success(`Franchise case ${created.id} created from ${enquiry.companyName}.`)
+    message.success({
+      content: `Franchise ${created.id} created from ${enquiry.companyName}. This lead is now Franchised.`,
+      duration: 4,
+    })
     navigate(`/cases/${created.id}/create-franchise`)
   }
 
@@ -194,20 +230,45 @@ export default function EnquiryDetail() {
         supporting={<>{enquiry.id} · Created {formatDate(enquiry.createdAt)}</>}
       />
 
-      {enquiry.status === 'converted' && (
+      {isFranchised && (
         <Alert type="success" showIcon style={{ marginBottom: 20 }}
-          title="Converted to a lead"
-          description={linkedLead ? <>This enquiry became lead <b>{linkedLead}</b>. Its activity history carries forward — open it with “View lead”.</> : 'This enquiry has been converted.'}
-          action={linkedLead ? <Button size="small" onClick={() => navigate(`/sales/leads/${linkedLead}`)}>View lead</Button> : undefined} />
+          title="Franchise created from this lead"
+          description={franchiseCaseId
+            ? <>This lead became franchise <b>{franchiseCaseId}</b>. Its activity history carries forward — open the franchise to continue New Business.</>
+            : 'This lead has been converted to a franchise.'}
+          action={franchiseCaseId ? <Button size="small" type="primary" onClick={openFranchise}>Open franchise</Button> : undefined} />
       )}
       {enquiry.status === 'lost' && (
         <Alert type="warning" showIcon style={{ marginBottom: 20 }}
-          title="Enquiry marked lost"
+          title="Lead marked lost"
           description={enquiry.lostReason ? `Reason: ${enquiry.lostReason}` : 'No longer being pursued.'} />
       )}
 
+      {/* Lifecycle next action — qualify a new lead, then convert a qualified one. */}
+      {isActive && canWork && (
+        <div className="rnw-next" style={{ marginBottom: 20 }}>
+          <div className="rnw-next__main">
+            <span className="rnw-next__eyebrow">Next action</span>
+            <b className="rnw-next__sentence">
+              {isNew
+                ? 'Assess the opportunity, then mark this lead Qualified when it’s ready to pursue.'
+                : 'This lead is qualified. Convert it to create the franchise record.'}
+            </b>
+          </div>
+          {isNew ? (
+            <Button type="primary" icon={<TrophyOutlined />} loading={qualifying} onClick={handleQualify}>
+              Mark as Qualified
+            </Button>
+          ) : (
+            <Button type="primary" icon={<ArrowRightOutlined />} loading={converting} onClick={handleConvert}>
+              Convert to franchise
+            </Button>
+          )}
+        </div>
+      )}
+
       {/* Next follow-up — the single next action, tinted by urgency. */}
-      {isOpen && (fu.scheduled || canEdit) && (
+      {isActive && (fu.scheduled || canEdit) && (
         <Card size="small" className="enq-card" style={{ marginBottom: 20 }}>
           <div className={`enq-followup enq-followup--${fu.tone}`}>
             <span className="enq-followup__icon" aria-hidden><CalendarOutlined /></span>
@@ -305,19 +366,35 @@ export default function EnquiryDetail() {
         {/* Right column (40%): details, contact, notes. */}
         <div className="enq-col">
           <Card
-            title="Enquiry details"
+            title="Lead details"
             size="small"
             className="enq-card"
             extra={canEdit ? (
               <Tooltip title="Edit details">
-                <Button type="text" size="small" icon={<EditOutlined />} aria-label="Edit enquiry details" onClick={() => setEditOpen(true)} />
+                <Button type="text" size="small" icon={<EditOutlined />} aria-label="Edit lead details" onClick={() => setEditOpen(true)} />
               </Tooltip>
             ) : undefined}
           >
             <Descriptions column={1} size="small" colon={false} className="enq-desc"
               items={[
                 { key: 'source', label: 'Business source', children: enquiry.businessSource },
+                ...(enquiry.businessSource !== 'Direct'
+                  ? [{
+                      key: 'intermediary',
+                      label: `${enquiry.businessSource} name`,
+                      children: enquiry.intermediaryName
+                        ? <span><ApartmentOutlined style={{ marginInlineEnd: 6, color: '#8c8c8c' }} />{enquiry.intermediaryName}</span>
+                        : <Text type="secondary">Not selected</Text>,
+                    }]
+                  : []),
                 { key: 'product', label: 'Product interest', children: enquiry.productType },
+                {
+                  key: 'address',
+                  label: 'Company address',
+                  children: formatAddress(enquiry.address)
+                    ? <span><EnvironmentOutlined style={{ marginInlineEnd: 6, color: '#8c8c8c' }} />{formatAddress(enquiry.address)}</span>
+                    : <Text type="secondary">Not provided</Text>,
+                },
               ]} />
           </Card>
 
@@ -342,13 +419,31 @@ export default function EnquiryDetail() {
         </div>
       </div>
 
-      {/* Floating action bar — the enquiry's primary/secondary actions, pinned
-          near the viewport bottom while the user scrolls the workspace. */}
-      {isOpen && (
+      {/* Floating action bar — the lead's primary/secondary actions, pinned near
+          the viewport bottom while the user scrolls the workspace. The primary
+          action follows the lifecycle: Qualify (new) → Convert (qualified) →
+          Open franchise (franchised). */}
+      {canWork && (isActive || isFranchised) && (
         <div className="app-form-floatbar">
           <div className="app-form-floatbar__actions">
-            <Button icon={<StopOutlined />} onClick={() => setLostOpen(true)}>Mark as lost</Button>
-            <Button type="primary" loading={converting} onClick={handleConvert}>Convert to franchise</Button>
+            {isActive && (
+              <Button icon={<StopOutlined />} onClick={() => setLostOpen(true)}>Mark as lost</Button>
+            )}
+            {isNew && (
+              <Button type="primary" icon={<TrophyOutlined />} loading={qualifying} onClick={handleQualify}>
+                Mark as Qualified
+              </Button>
+            )}
+            {isQualified && (
+              <Button type="primary" icon={<ArrowRightOutlined />} loading={converting} onClick={handleConvert}>
+                Convert to franchise
+              </Button>
+            )}
+            {isFranchised && franchiseCaseId && (
+              <Button type="primary" icon={<ArrowRightOutlined />} onClick={openFranchise}>
+                Open franchise
+              </Button>
+            )}
           </div>
         </div>
       )}
@@ -367,7 +462,7 @@ export default function EnquiryDetail() {
           const ok = await saveSim()
           if (!ok) return false
           updateEnquiry(enquiry.id, changes)
-          message.success('Enquiry updated.')
+          message.success('Lead updated.')
           return true
         }} />
 
@@ -396,16 +491,16 @@ export default function EnquiryDetail() {
       </Modal>
 
       {/* Mark as lost */}
-      <Modal title="Mark this enquiry as lost?" open={lostOpen} okText="Mark as lost" okButtonProps={{ danger: true }}
+      <Modal title="Mark this lead as lost?" open={lostOpen} okText="Mark as lost" okButtonProps={{ danger: true }}
         onCancel={() => setLostOpen(false)}
         onOk={() => lostForm.validateFields().then((v) => {
           markLost(enquiry.id, v.reason)
-          message.success('Enquiry marked lost.')
+          message.success('Lead marked lost.')
           setLostOpen(false)
         })}>
-        <Paragraph type="secondary" style={{ marginTop: 0 }}>It will move to Lost but stays findable in the enquiries list via the status filter.</Paragraph>
+        <Paragraph type="secondary" style={{ marginTop: 0 }}>It will move to Lost but stays findable in the leads list via the status filter.</Paragraph>
         <Form form={lostForm} layout="vertical">
-          <Form.Item name="reason" label="Reason" rules={[{ required: true, message: 'Record why this enquiry is lost.' }]}>
+          <Form.Item name="reason" label="Reason" rules={[{ required: true, message: 'Record why this lead is lost.' }]}>
             <Input.TextArea rows={3} placeholder="e.g. Chose another provider on price." />
           </Form.Item>
         </Form>
@@ -418,6 +513,12 @@ export default function EnquiryDetail() {
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/)
   return ((parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? '')).toUpperCase() || '—'
+}
+
+/** Single-line company address, skipping empty parts. */
+function formatAddress(a: Enquiry['address']): string {
+  if (!a) return ''
+  return [a.line1, a.city, a.province, a.region, a.postalCode].map((s) => s?.trim()).filter(Boolean).join(', ')
 }
 
 /** Contact information card — structured rows when present, one calm empty state
@@ -487,12 +588,18 @@ function EditEnquiryDrawer({ open, enquiry, onClose, onSave }: {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const initial: EnquiryEdit = {
+  const initial = {
     businessSource: enquiry.businessSource,
     productType: enquiry.productType,
+    intermediaryId: enquiry.intermediaryId,
     contactName: enquiry.contactName,
     contactEmail: enquiry.contactEmail,
     contactPhone: enquiry.contactPhone,
+    addrLine1: enquiry.address?.line1,
+    addrCity: enquiry.address?.city,
+    addrProvince: enquiry.address?.province,
+    addrRegion: enquiry.address?.region,
+    addrPostal: enquiry.address?.postalCode,
     notes: enquiry.notes,
   }
 
@@ -500,12 +607,27 @@ function EditEnquiryDrawer({ open, enquiry, onClose, onSave }: {
     const v = await form.validateFields()
     setSaving(true)
     setError(null)
+    const source = v.businessSource as Enquiry['businessSource']
+    const isInt = source === 'Agent' || source === 'Broker'
+    const master = isInt ? intermediariesForSource(source).find((m) => m.id === v.intermediaryId) : undefined
+    const hasAddress = [v.addrLine1, v.addrCity, v.addrProvince, v.addrRegion, v.addrPostal].some((s) => s?.trim())
     const changes: EnquiryEdit = {
-      businessSource: v.businessSource,
+      businessSource: source,
       productType: v.productType,
+      intermediaryId: master?.id,
+      intermediaryName: master?.name,
       contactName: v.contactName?.trim() || undefined,
       contactEmail: v.contactEmail?.trim() || undefined,
       contactPhone: v.contactPhone?.trim() || undefined,
+      address: hasAddress
+        ? {
+            line1: v.addrLine1?.trim() ?? '',
+            city: v.addrCity?.trim() ?? '',
+            province: v.addrProvince?.trim() ?? '',
+            region: v.addrRegion?.trim() ?? '',
+            postalCode: v.addrPostal?.trim() ?? '',
+          }
+        : undefined,
       notes: v.notes?.trim() || undefined,
     }
     const ok = await onSave(changes)
@@ -515,17 +637,43 @@ function EditEnquiryDrawer({ open, enquiry, onClose, onSave }: {
   }
 
   return (
-    <Drawer title="Edit enquiry" open={open} onClose={onClose} destroyOnHidden
+    <Drawer title="Edit lead" open={open} onClose={onClose} destroyOnHidden
       extra={<Button type="primary" loading={saving} onClick={submit}>{error ? 'Retry save' : 'Save changes'}</Button>}>
       {error && <Alert type="error" showIcon closable style={{ marginBottom: 12 }} title="Save failed" description={error} onClose={() => setError(null)} />}
       <Form form={form} layout="vertical" initialValues={initial} preserve={false}>
         <Title level={5} style={{ marginTop: 0 }}>Details</Title>
         <Form.Item name="businessSource" label="Business source">
-          <Select options={['Direct', 'Agent', 'Broker'].map((v) => ({ value: v, label: v }))} />
+          <Select
+            options={['Direct', 'Agent', 'Broker'].map((v) => ({ value: v, label: v }))}
+            onChange={() => form.setFieldValue('intermediaryId', undefined)}
+          />
+        </Form.Item>
+        <Form.Item noStyle shouldUpdate={(p, c) => p.businessSource !== c.businessSource}>
+          {({ getFieldValue }) => {
+            const src = getFieldValue('businessSource') as Enquiry['businessSource']
+            if (src === 'Direct') return null
+            return (
+              <Form.Item name="intermediaryId" label={`${src} name`}>
+                <Select
+                  showSearch
+                  allowClear
+                  optionFilterProp="label"
+                  placeholder={`Search for the ${src.toLowerCase()}`}
+                  options={intermediariesForSource(src).map((m) => ({ value: m.id, label: `${m.name} · ${m.licenseNo}` }))}
+                />
+              </Form.Item>
+            )
+          }}
         </Form.Item>
         <Form.Item name="productType" label="Product interest">
           <Select options={['HMO', 'TPA'].map((v) => ({ value: v, label: v }))} />
         </Form.Item>
+        <Title level={5}>Company address</Title>
+        <Form.Item name="addrLine1" label="Address"><Input placeholder="Street, building, barangay" /></Form.Item>
+        <Form.Item name="addrCity" label="City / Municipality"><Input /></Form.Item>
+        <Form.Item name="addrProvince" label="Province"><Input /></Form.Item>
+        <Form.Item name="addrRegion" label="Region"><Input /></Form.Item>
+        <Form.Item name="addrPostal" label="Postal code"><Input /></Form.Item>
         <Title level={5}>Contact</Title>
         <Form.Item name="contactName" label="Contact name"><Input /></Form.Item>
         <Form.Item name="contactEmail" label="Email" rules={[{ type: 'email', message: 'Enter a valid email.' }]}><Input type="email" /></Form.Item>
