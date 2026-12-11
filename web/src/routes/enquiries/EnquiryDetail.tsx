@@ -334,15 +334,13 @@ export default function EnquiryDetail() {
             <Descriptions column={1} size="small" colon={false} className="enq-desc"
               items={[
                 { key: 'source', label: 'Business source', children: enquiry.businessSource },
-                ...(enquiry.businessSource !== 'Direct'
-                  ? [{
-                      key: 'intermediary',
-                      label: `${enquiry.businessSource} name`,
-                      children: enquiry.intermediaryName
-                        ? <span><ApartmentOutlined style={{ marginInlineEnd: 6, color: '#8c8c8c' }} />{enquiry.intermediaryName}</span>
-                        : <Text type="secondary">Not selected</Text>,
-                    }]
-                  : []),
+                {
+                  key: 'intermediary',
+                  label: enquiry.businessSource === 'Direct' ? 'Source name' : `${enquiry.businessSource} name`,
+                  children: enquiry.intermediaryName
+                    ? <span><ApartmentOutlined style={{ marginInlineEnd: 6, color: '#8c8c8c' }} />{enquiry.intermediaryName}</span>
+                    : <Text type="secondary">{enquiry.businessSource === 'Direct' ? 'Not provided' : 'Not selected'}</Text>,
+                },
                 { key: 'product', label: 'Product interest', children: enquiry.productType },
                 {
                   key: 'address',
@@ -552,6 +550,7 @@ function EditEnquiryDrawer({ open, enquiry, onClose, onSave }: {
     businessSource: enquiry.businessSource,
     productType: enquiry.productType,
     intermediaryId: enquiry.intermediaryId,
+    directName: enquiry.businessSource === 'Direct' ? enquiry.intermediaryName : undefined,
     contactName: enquiry.contactName,
     contactEmail: enquiry.contactEmail,
     contactPhone: enquiry.contactPhone,
@@ -575,7 +574,7 @@ function EditEnquiryDrawer({ open, enquiry, onClose, onSave }: {
       businessSource: source,
       productType: v.productType,
       intermediaryId: master?.id,
-      intermediaryName: master?.name,
+      intermediaryName: isInt ? master?.name : (v.directName?.trim() || undefined),
       contactName: v.contactName?.trim() || undefined,
       contactEmail: v.contactEmail?.trim() || undefined,
       contactPhone: v.contactPhone?.trim() || undefined,
@@ -605,13 +604,19 @@ function EditEnquiryDrawer({ open, enquiry, onClose, onSave }: {
         <Form.Item name="businessSource" label="Business source">
           <Select
             options={['Direct', 'Agent', 'Broker'].map((v) => ({ value: v, label: v }))}
-            onChange={() => form.setFieldValue('intermediaryId', undefined)}
+            onChange={() => { form.setFieldValue('intermediaryId', undefined); form.setFieldValue('directName', undefined) }}
           />
         </Form.Item>
         <Form.Item noStyle shouldUpdate={(p, c) => p.businessSource !== c.businessSource}>
           {({ getFieldValue }) => {
             const src = getFieldValue('businessSource') as Enquiry['businessSource']
-            if (src === 'Direct') return null
+            if (src === 'Direct') {
+              return (
+                <Form.Item name="directName" label="Source name">
+                  <Input placeholder="Who referred or owns this lead" />
+                </Form.Item>
+              )
+            }
             return (
               <Form.Item name="intermediaryId" label={`${src} name`}>
                 <Select

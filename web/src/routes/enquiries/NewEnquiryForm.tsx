@@ -5,11 +5,13 @@
 // A single form: the Company name field doubles as the duplicate check — as
 // you type, any open enquiry or existing case with a matching name surfaces
 // inline so you don't log a duplicate. The remaining details sit in a compact
-// two-column layout (no separate search step, no scrolling).
+// three-column layout, with the company address tucked behind a disclosure so
+// the whole card fits on screen without scrolling.
 // ===========================================================================
 import { useMemo, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { AutoComplete, Button, Col, Form, Input, Row, Select } from 'antd'
+import { AutoComplete, Button, Col, Form, Input, Row, Select, Typography } from 'antd'
+import { DownOutlined, RightOutlined } from '@ant-design/icons'
 import { useCases } from '../../state/CaseProvider'
 import { useEnquiries } from '../../state/EnquiryProvider'
 import { shortNameFrom } from '../../domain/sampleData'
@@ -25,11 +27,14 @@ const isActiveLead = (e: Enquiry) => e.status === 'new'
 export function NewEnquiryForm({
   onCreated,
   onOpenExisting,
+  onCancel,
 }: {
   /** Called with the newly-created enquiry. */
   onCreated: (e: Enquiry) => void
   /** Called before navigating to an existing enquiry/case match (e.g. to close a modal). */
   onOpenExisting?: () => void
+  /** Called when the user cancels (renders a Cancel button when provided). */
+  onCancel?: () => void
 }) {
   const { cases } = useCases()
   const { enquiries, createEnquiry } = useEnquiries()
@@ -50,9 +55,15 @@ export function NewEnquiryForm({
   const [addrPostal, setAddrPostal] = useState('')
   // Linked agent/broker — only for an Agent/Broker source.
   const [intermediaryId, setIntermediaryId] = useState<string | undefined>(undefined)
+  // Free-text source name — only for a Direct source.
+  const [directName, setDirectName] = useState('')
   const [notes, setNotes] = useState('')
   const [nameInvalid, setNameInvalid] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+  // Company address is optional, so it's tucked behind a disclosure (collapsed
+  // by default) to keep the card compact — it springs open if it holds a value.
+  const hasAddressValue = [addrLine1, addrCity, addrProvince, addrRegion, addrPostal].some((v) => v.trim())
+  const [addressOpen, setAddressOpen] = useState(false)
 
   const isIntermediary = source === 'Agent' || source === 'Broker'
   const intermediaryOptions = useMemo(
@@ -60,11 +71,12 @@ export function NewEnquiryForm({
     [source],
   )
 
-  // Switching source clears a now-irrelevant intermediary (Direct, or a change
-  // between Agent/Broker whose master lists differ).
+  // Switching source clears a now-irrelevant name field (the agent/broker when
+  // moving to Direct or between Agent/Broker, and the Direct name otherwise).
   function changeSource(next: BusinessSource) {
     setSource(next)
     setIntermediaryId(undefined)
+    setDirectName('')
   }
 
   const q = name.trim().toLowerCase()
@@ -143,11 +155,14 @@ export function NewEnquiryForm({
           }
         : undefined,
       intermediaryId: master?.id,
-      intermediaryName: master?.name,
+      // Agent/Broker → the master record name; Direct → the free-text source name.
+      intermediaryName: isIntermediary ? master?.name : directName.trim() || undefined,
       notes: notes.trim() || undefined,
     })
     onCreated(created)
   }
+
+  const showAddress = addressOpen || hasAddressValue
 
   return (
     <Form
@@ -157,16 +172,17 @@ export function NewEnquiryForm({
         handleCreate()
       }}
     >
+      {/* Company name — full width, with the dedupe hint underneath. */}
       <Form.Item
         label="Company name"
         required
         validateStatus={nameInvalid ? 'error' : undefined}
         help={
           nameInvalid
-            ? 'Enter the company name to log the enquiry.'
+            ? 'Enter the company name to log the lead.'
             : options.length > 0
               ? 'A similar company already exists. Pick it to open instead of logging a duplicate.'
-              : undefined
+              : 'We’ll flag existing leads or cases with a matching name.'
         }
       >
         <AutoComplete
@@ -183,88 +199,129 @@ export function NewEnquiryForm({
             if (nameInvalid) setNameInvalid(false)
           }}
         >
-          <Input placeholder="Type a company name" />
+          <Input placeholder="Enter company name" />
         </AutoComplete>
       </Form.Item>
 
-      <Row gutter={24}>
-        {/* Left column — lead basics + company address. */}
-        <Col xs={24} md={12}>
-          <Row gutter={16}>
-            <Col span={12}>
-              <Form.Item label="Business source">
-                <Select value={source} onChange={changeSource} options={SOURCES.map((s) => ({ value: s, label: s }))} />
-              </Form.Item>
-            </Col>
-            <Col span={12}>
-              <Form.Item label="Product interest">
-                <Select value={product} onChange={(v) => setProduct(v)} options={PRODUCTS.map((p) => ({ value: p, label: p }))} />
-              </Form.Item>
-            </Col>
-          </Row>
-
-          {/* Intermediary — only when the source is Agent or Broker. */}
-          {isIntermediary && (
+      {/* Source, product and the source name on one row. */}
+      <Row gutter={16}>
+        <Col xs={24} sm={8}>
+          <Form.Item label="Business source">
+            <Select value={source} onChange={changeSource} options={SOURCES.map((s) => ({ value: s, label: s }))} />
+          </Form.Item>
+        </Col>
+        <Col xs={24} sm={8}>
+          <Form.Item label="Product interest">
+            <Select value={product} onChange={(v) => setProduct(v)} options={PRODUCTS.map((p) => ({ value: p, label: p }))} />
+          </Form.Item>
+        </Col>
+        <Col xs={24} sm={8}>
+          {/* Searchable agent/broker for an intermediary source, free-text name for Direct. */}
+          {isIntermediary ? (
             <Form.Item label={`${source} name`}>
               <Select
                 showSearch
                 allowClear
-                placeholder={`Search for the ${source.toLowerCase()}`}
+                placeholder={`Search ${source.toLowerCase()}s`}
                 value={intermediaryId}
                 onChange={(v) => setIntermediaryId(v)}
                 options={intermediaryOptions}
                 optionFilterProp="label"
               />
             </Form.Item>
+          ) : (
+            <Form.Item label="Source name">
+              <Input
+                value={directName}
+                onChange={(e) => setDirectName(e.target.value)}
+                placeholder="Who referred or owns this lead"
+              />
+            </Form.Item>
           )}
-
-          <Form.Item label="Company address (optional)" style={{ marginBottom: 12 }}>
-            <Input value={addrLine1} onChange={(e) => setAddrLine1(e.target.value)} placeholder="Street, building, barangay" />
-          </Form.Item>
-          <Row gutter={16}>
-            <Col span={12}>
-              <Form.Item label="City / Municipality">
-                <Input value={addrCity} onChange={(e) => setAddrCity(e.target.value)} />
-              </Form.Item>
-            </Col>
-            <Col span={12}>
-              <Form.Item label="Province">
-                <Input value={addrProvince} onChange={(e) => setAddrProvince(e.target.value)} />
-              </Form.Item>
-            </Col>
-          </Row>
-          <Row gutter={16}>
-            <Col span={12}>
-              <Form.Item label="Region">
-                <Input value={addrRegion} onChange={(e) => setAddrRegion(e.target.value)} />
-              </Form.Item>
-            </Col>
-            <Col span={12}>
-              <Form.Item label="Postal code">
-                <Input value={addrPostal} onChange={(e) => setAddrPostal(e.target.value)} />
-              </Form.Item>
-            </Col>
-          </Row>
         </Col>
+      </Row>
 
-        {/* Right column — contact + notes. */}
-        <Col xs={24} md={12}>
-          <Form.Item label="Contact name (optional)">
+      {/* Company address — optional, behind a disclosure to keep the card compact. */}
+      <button
+        type="button"
+        className="enq-disclosure"
+        aria-expanded={showAddress}
+        onClick={() => setAddressOpen((o) => !o)}
+        style={{
+          display: 'inline-flex', alignItems: 'center', gap: 8, background: 'none', border: 'none',
+          padding: '4px 0', cursor: 'pointer', font: 'inherit', color: 'inherit', marginBottom: showAddress ? 12 : 4,
+        }}
+      >
+        {showAddress ? <DownOutlined style={{ fontSize: 12 }} /> : <RightOutlined style={{ fontSize: 12 }} />}
+        <span style={{ fontWeight: 600 }}>Company address</span>
+        <Typography.Text type="secondary">(optional)</Typography.Text>
+      </button>
+
+      {showAddress && (
+        <Row gutter={16}>
+          <Col xs={24} sm={8}>
+            <Form.Item label="Address">
+              <Input value={addrLine1} onChange={(e) => setAddrLine1(e.target.value)} placeholder="Street, building, barangay" />
+            </Form.Item>
+          </Col>
+          <Col xs={24} sm={8}>
+            <Form.Item label="City / Municipality">
+              <Input value={addrCity} onChange={(e) => setAddrCity(e.target.value)} />
+            </Form.Item>
+          </Col>
+          <Col xs={24} sm={8}>
+            <Form.Item label="Province">
+              <Input value={addrProvince} onChange={(e) => setAddrProvince(e.target.value)} />
+            </Form.Item>
+          </Col>
+          <Col xs={24} sm={8}>
+            <Form.Item label="Region">
+              <Input value={addrRegion} onChange={(e) => setAddrRegion(e.target.value)} />
+            </Form.Item>
+          </Col>
+          <Col xs={24} sm={8}>
+            <Form.Item label="Postal code">
+              <Input value={addrPostal} onChange={(e) => setAddrPostal(e.target.value)} />
+            </Form.Item>
+          </Col>
+        </Row>
+      )}
+
+      <div style={{ borderTop: '1px solid #f0f0f0', margin: '8px 0 16px' }} />
+
+      {/* Contact details — optional, on one row. */}
+      <div style={{ marginBottom: 8 }}>
+        <Typography.Text strong>Contact details</Typography.Text>{' '}
+        <Typography.Text type="secondary">(optional)</Typography.Text>
+      </div>
+      <Row gutter={16}>
+        <Col xs={24} sm={8}>
+          <Form.Item label="Name">
             <Input value={contactName} onChange={(e) => setContactName(e.target.value)} />
           </Form.Item>
-          <Form.Item label="Contact email (optional)">
+        </Col>
+        <Col xs={24} sm={8}>
+          <Form.Item label="Email">
             <Input type="email" value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} />
           </Form.Item>
-          <Form.Item label="Contact phone (optional)">
+        </Col>
+        <Col xs={24} sm={8}>
+          <Form.Item label="Phone">
             <Input value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} />
-          </Form.Item>
-          <Form.Item label="Notes (optional)">
-            <Input.TextArea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="What is the lead asking about?" />
           </Form.Item>
         </Col>
       </Row>
 
+      <Form.Item label={<span>Notes <Typography.Text type="secondary">(optional)</Typography.Text></span>}>
+        <Input.TextArea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="What is the lead asking about?" />
+      </Form.Item>
+
       <Form.Item style={{ marginBottom: 0, textAlign: 'right' }}>
+        {onCancel && (
+          <Button onClick={onCancel} style={{ marginInlineEnd: 8 }}>
+            Cancel
+          </Button>
+        )}
         <Button type="primary" htmlType="submit" loading={submitting}>
           Log lead
         </Button>

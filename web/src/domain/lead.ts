@@ -62,8 +62,9 @@ export function companyFromLead(lead: Lead): Company {
       email: lead.contactEmail ?? '',
       phone: lead.contactPhone ?? '',
     },
-    // Carry the linked agent/broker so the franchise form's intermediary fields prefill.
-    intermediaryName: isIntermediary ? lead.intermediaryName ?? master?.name : undefined,
+    // Carry the source name (agent/broker for an intermediary, or the Direct
+    // source name) so the franchise form's "Name of the Source" field prefills.
+    intermediaryName: lead.intermediaryName ?? (isIntermediary ? master?.name : undefined),
     intermediaryLicenseNo: isIntermediary ? master?.licenseNo : undefined,
   }
 }
