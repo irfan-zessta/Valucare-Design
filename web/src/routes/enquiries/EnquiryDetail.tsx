@@ -219,7 +219,7 @@ export default function EnquiryDetail() {
       )}
       {enquiry.status === 'lost' && (
         <Alert type="warning" showIcon style={{ marginBottom: 20 }}
-          title="Lead marked lost"
+          title={`Lead marked lost${enquiry.lostCategory ? ` — ${enquiry.lostCategory}` : ''}`}
           description={enquiry.lostReason ? `Reason: ${enquiry.lostReason}` : 'No longer being pursued.'} />
       )}
 
@@ -443,14 +443,24 @@ export default function EnquiryDetail() {
       {/* Mark as lost */}
       <Modal title="Mark this lead as lost?" open={lostOpen} okText="Mark as lost" okButtonProps={{ danger: true }}
         onCancel={() => setLostOpen(false)}
+        afterOpenChange={(open) => { if (open) lostForm.resetFields() }}
         onOk={() => lostForm.validateFields().then((v) => {
-          markLost(enquiry.id, v.reason)
+          markLost(enquiry.id, v.reason, v.category)
           message.success('Lead marked lost.')
           setLostOpen(false)
         })}>
         <Paragraph type="secondary" style={{ marginTop: 0 }}>It will move to Lost but stays findable in the leads list via the status filter.</Paragraph>
         <Form form={lostForm} layout="vertical">
-          <Form.Item name="reason" label="Reason" rules={[{ required: true, message: 'Record why this lead is lost.' }]}>
+          <Form.Item name="category" label="Lost reason" rules={[{ required: true, message: 'Choose why this lead is lost.' }]}>
+            <Select
+              placeholder="Select a reason"
+              options={[
+                { value: 'Not qualified', label: 'Not qualified' },
+                { value: 'Not converted', label: 'Not converted' },
+              ]}
+            />
+          </Form.Item>
+          <Form.Item name="reason" label="Details" rules={[{ required: true, message: 'Add details for the chosen reason.' }]}>
             <Input.TextArea rows={3} placeholder="e.g. Chose another provider on price." />
           </Form.Item>
         </Form>

@@ -967,7 +967,9 @@ export interface Enquiry {
   nextFollowUpAction?: string
   /** The bridge lead record created when this enquiry was converted to a franchise. */
   convertedLeadId?: string
-  /** Reason recorded when the enquiry was marked lost. */
+  /** Why the lead is lost — the chosen category ("Not qualified" / "Not converted"). */
+  lostCategory?: string
+  /** Free-text reason recorded when the lead was marked lost. */
   lostReason?: string
 }
 

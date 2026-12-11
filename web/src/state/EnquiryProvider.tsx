@@ -66,8 +66,8 @@ interface EnquiryContextValue {
   completeFollowUp: (id: string, by?: string) => void
   /** Mark a lead Franchised once its franchise record exists; links the two. */
   markFranchised: (id: string, leadId: string, by?: string) => void
-  /** Mark a lead as lost with a reason (no longer being pursued). */
-  markLost: (id: string, reason: string, by?: string) => void
+  /** Mark a lead as lost with a category + reason (no longer being pursued). */
+  markLost: (id: string, reason: string, category?: string, by?: string) => void
   resetDemo: () => void
 }
 
@@ -191,14 +191,16 @@ export function EnquiryProvider({ children }: { children: ReactNode }) {
   )
 
   const markLost = useCallback(
-    (id: string, reason: string, by = DEFAULT_ACTOR) => {
+    (id: string, reason: string, category?: string, by = DEFAULT_ACTOR) => {
+      const summary = `Marked lost${category ? ` (${category})` : ''}. Reason: ${reason}`
       patch(id, (e) => ({
         ...e,
         status: 'lost',
+        lostCategory: category,
         lostReason: reason,
         nextFollowUpDate: undefined,
         nextFollowUpAction: undefined,
-        activities: [...(e.activities ?? []), activity('System', new Date().toISOString(), `Marked lost. Reason: ${reason}`, by, 'lost')],
+        activities: [...(e.activities ?? []), activity('System', new Date().toISOString(), summary, by, 'lost')],
       }))
     },
     [patch],
